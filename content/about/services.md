@@ -25,4 +25,4 @@ I offer professional services in all areas of digital transformation, focusing o
 
 If you have an ambitious goal, from a small-scale initiative to a complex product iteration, I want to hear from you.
 I will partner with you to bring your vision to reality.
-Contact me directly at [jgoldfar@gmail.com](mailto:jgoldfar@gmail.com) or [321 895 4184](tel:+1-321-895-4184) today!
+Contact me directly at [jgoldfar@gmail.com](mailto:jgoldfar@gmail.com) or [321 750 5322](tel:+1-321-750-5322) today!
