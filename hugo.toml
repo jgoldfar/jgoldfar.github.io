@@ -60,7 +60,7 @@ theme = "vzero"
     # https://en.wikiquote.org/wiki/Voltaire
     # Whatever you do, crush the despicable [superstition], and love those who love you.
     about_us = "<p>Quoi que vous fassiez, écrasez l'infâme, et aimez qui vous aime. - Voltaire</p><p>Always open to challenging new problems.</p>"
-    copyright = "Copyright © 2018 - 2026, Jonathan Goldfarb; all rights reserved."
+    copyright = "Copyright © 2018–present, Jonathan Goldfarb; all rights reserved."
     enableGoogleMaps = false
     googleMapsApiKey = "AIzaSyCFhtWLJcE30xOAjcbSFi-0fnoVmQZPb1Y"
 
@@ -124,7 +124,7 @@ theme = "vzero"
             <a href='mailto:jgoldfar@gmail.com' data-animate-hover='pulse'><i class='fas fa-envelope'></i> jgoldfar (at) gmail (dot) com</a>
          </p>
          <p class='hidden-md hidden-lg'>
-            <a href='tel:1-321-895-4184' data-animate-hover='pulse'><i class='fas fa-phone'></i> +1 (321) 895-4184</a>
+            <a href='tel:+1-321-750-5322' data-animate-hover='pulse'><i class='fas fa-phone'></i> +1 (321) 750-5322</a>
             <a href='mailto:jgoldfar@gmail.com' data-animate-hover='pulse'><i class='fas fa-envelope'></i> jgoldfar (at) gmail (dot) com</a>
          </p>"""
 
@@ -209,7 +209,7 @@ theme = "vzero"
 #     name = "Phone"
 #     pre = "<i class='fas fa-phone fa-2x'></i>"
 #     weight = 4
-#     url = "tel:+1-321-895-4184"
+#     url = "tel:+1-321-750-5322"
 
 # [[menu.topbar]]
 #     name = "RSS"

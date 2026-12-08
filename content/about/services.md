@@ -1,5 +1,6 @@
 ---
 title: "Contract Services: Working with Me"
+description: "Contract services from Jonathan Goldfarb: collaborative discovery, design and implementation, and training, workshops, and consulting engagements."
 draft: false
 layout: "single"
 ---

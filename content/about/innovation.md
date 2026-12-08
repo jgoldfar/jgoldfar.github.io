@@ -1,5 +1,6 @@
 ---
 title: "Innovative Design and Implementation"
+description: "How Jonathan Goldfarb approaches design and implementation: focused execution, open information sharing, and robust solutions built with today's technology."
 draft: false
 layout: "single"
 ---

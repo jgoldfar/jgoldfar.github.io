@@ -1,5 +1,6 @@
 ---
 title: "Contact & About Me"
+description: "About Jonathan Goldfarb and how to get in touch: a technical contributor and project generalist working across commerce, defense, finance, and medical data."
 id: "contact"
 layout: "single"
 ---
@@ -12,4 +13,4 @@ layout: "single"
 
 - I offer [services](/about/services) for non-profits and businesses; in addition to clients I work with on a repeat basis, I have delivered value at all stages of organizational initiatives as a freelancer and contractor, from solution discovery to system implementation, operations, and management.
 
-Building relationships is a an essential part of my work - I welcome communication via the form below, or even better, by [email at jgoldfar@gmail.com](mailto:jgoldfar@gmail.com), or by [phone at (321) 750-5322](tel:+1-321-750-5322).
+Building relationships is an essential part of my work - I welcome communication via the form below, or even better, by [email at jgoldfar@gmail.com](mailto:jgoldfar@gmail.com), or by [phone at (321) 750-5322](tel:+1-321-750-5322).
