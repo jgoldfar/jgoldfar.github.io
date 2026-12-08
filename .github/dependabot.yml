@@ -1,0 +1,21 @@
+# Opens a monthly PR bumping the SHA-pinned actions in .github/workflows/
+# (Dependabot updates the version comments too); CI then tests the PR.
+# Hugo, htmltest, and the Bitbucket image aren't covered here:
+# `make report-staleness` reports those in the weekly CI run.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Don't propose a release until it is a week old, so a bad or
+    # compromised release has time to be noticed and pulled.
+    cooldown:
+      default-days: 7
+    # One PR for all action updates.
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: ci
