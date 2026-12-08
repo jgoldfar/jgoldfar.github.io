@@ -70,18 +70,22 @@ theme = "vzero"
     defaultDescription = "Jonathan Goldfarb, Ph.D.: technical program management and systems analysis, from engineering to product. Open to full-time and contract roles."
     # mainSections = ["blog"]
 
-    # twitter_site = "jgoldfar" # the Twitter handle of your site (without the '@')
+    # Link-preview image for pages without an `images:` front-matter entry;
+    # a path under static/ (the build fails if the file is missing).
     default_sharing_image = "img/sharing-default.png"
 
-    date_format = "January 2, 2006"
+    # Top bar contact links. `phone` is the tel: form; `phone_display` is shown.
+    email = "jgoldfar@gmail.com"
+    phone = "+1-321-750-5322"
+    phone_display = "(321) 750-5322"
 
     # https://en.wikiquote.org/wiki/Voltaire
     # Whatever you do, crush the despicable [superstition], and love those who love you.
     about_us = "<p>Quoi que vous fassiez, écrasez l'infâme, et aimez qui vous aime. - Voltaire</p><p>Always open to challenging new problems.</p>"
     copyright = "Copyright © 2018–present, Jonathan Goldfarb; all rights reserved."
 
+    # Under static/; its alt text is the site title.
     logo = "img/logo.png"
-    logo_small = "img/logo-small.png"
     # Shown in two places: the contact page's side box (heading overridden to
     # "Availability" in i18n/en.yaml) and the footer's "Contact" column, which
     # also holds the "Go to contact page" button. Removing this hides both.
@@ -90,34 +94,26 @@ theme = "vzero"
         <br /><a href='tel:+1-321-750-5322'>(321) 750-5322</a>
         <br /><a href='https://www.linkedin.com/in/jonathan-goldfarb/'>LinkedIn</a></p>"""
 
-    # Style options: default (light-blue), blue, green, marsala, pink, red, turquoise, violet
-    style = "default"
-
-    # Footer "Go to contact page" button; the theme's default lacks the
-    # trailing slash (see the menu comment below).
+    # Footer "Go to contact page" button.
     contact_url = "/contact/"
 
-    # The contact form POSTs directly to Formspree, which emails submissions.
+    # The contact form (layouts/contact.html in the theme) POSTs directly to
+    # Formspree, which emails submissions. Remove to hide the form.
     formspree_action = "https://formspree.io/f/mjvpnqkl"
-    contact_form_ajax = false
 
 [permalinks]
     blog = "/blog/:year/:month/:day/:contentbasename/"
 
-# Enable or disable top bar with social icons
-# Share Your Requirements.
+# Bar above the navigation: `text` (short, Markdown), then params.email and
+# params.phone as links, then the [[menu.topbar]] icons.
 [params.topbar]
     enable = true
-    text = """
-         <p class='hidden-sm hidden-xs'>Always Open.
-            <a href='mailto:jgoldfar@gmail.com' data-animate-hover='pulse'><i class='fas fa-envelope'></i> jgoldfar@gmail.com</a>
-         </p>
-         <p class='hidden-md hidden-lg'>
-            <a href='tel:+1-321-750-5322' data-animate-hover='pulse'><i class='fas fa-phone'></i> +1 (321) 750-5322</a>
-            <a href='mailto:jgoldfar@gmail.com' data-animate-hover='pulse'><i class='fas fa-envelope'></i> jgoldfar@gmail.com</a>
-         </p>"""
+    text = "Always Open."
 
-# Homepage sections; their items live in data/<section>/.
+# Homepage sections; their items live in data/<section>/. Each shows only
+# when `enable = true` and its data directory has files.
+# carousel: intro cards under the home page title (a static grid; the
+# directory name is historical).
 [params.carousel]
     enable = true
 
@@ -135,78 +131,43 @@ theme = "vzero"
     title = "Testimonials"
     # subtitle = "One sentence introducing the quotes; Markdown allowed."
 
-# Enable and disable widgets for the right sidebar
-[params.widgets]
-    categories = false
-    tags = false
-    search = false
-
 [params.clients]
     enable = true
     title = "Clients"
     # subtitle = "I am client focused "
 
-# Client logo carousel: logos per slide (theme default 6).
-[params.CarouselCustomers]
-    items = 4
-
-# [params.recent_posts]
-#     enable = false
-#     title = "From the blog"
-#     # title = "Open Discussions"
-#     # subtitle = "Prompts, articles, opportunities for dialogue, ..."
-
-# Social links for top bar
+# Top bar icon links. `name` is the link's accessible label (read by screen
+# readers; the icon itself is hidden from them); `params.icon` names a file
+# in themes/vzero/assets/icons/ (see LICENSE.txt there to add one).
 [[menu.topbar]]
+    weight = 1
     name = "LinkedIn"
-    pre = "<i class='fab fa-linkedin fa-2x'></i>"
-    weight = 1
     url = "https://www.linkedin.com/in/jonathan-goldfarb/"
-
-[[menu.topbar]]
-    weight = 1
-    name = "Instagram"
-    url = "https://www.instagram.com/jgoldfar/"
-    pre = "<i class='fab fa-2x fa-instagram'></i>"
+    params.icon = "linkedin"
 
 [[menu.topbar]]
     weight = 2
+    name = "Instagram"
+    url = "https://www.instagram.com/jgoldfar/"
+    params.icon = "instagram"
+
+[[menu.topbar]]
+    weight = 3
     name = "GitHub"
     url = "https://github.com/jgoldfar"
-    pre = "<i class='fab fa-2x fa-github'></i>"
-
-# [[menu.topbar]]
-#     weight = 3
-#     name = "Gitlab"
-#     url = "https://gitlab.com/jgoldfar/"
-#     pre = "<i class='fab fa-2x fa-gitlab'></i>"
-
-# [[menu.topbar]]
-#     weight = 6
-#     name = "Twitter"
-#     url = "https://twitter.com/jgoldfar/"
-#     pre = "<i class='fab fa-2x fa-twitter'></i>"
+    params.icon = "github"
 
 [[menu.topbar]]
     weight = 5
     name = "Email"
     url = "mailto:jgoldfar@gmail.com"
-    pre = "<i class='fas fa-2x fa-envelope'></i>"
+    params.icon = "envelope"
 
-# [[menu.topbar]]
-#     name = "Phone"
-#     pre = "<i class='fas fa-phone fa-2x'></i>"
-#     weight = 4
-#     url = "tel:+1-321-750-5322"
-
-# [[menu.topbar]]
-#     name = "RSS"
-#     icon = "fas fa-rss"
-#     weight = 6
-#     pre = "<i class='fas fa-rss fa-2x'></i>"
-#     url = "https://jgoldfar.github.io/index.xml"
-#     rel = "alternate"
-#     type = "application/rss+xml"
+# Links in the footer's bottom bar.
+[[menu.footer]]
+    weight = 1
+    name = "Privacy Notice"
+    url = "/about/privacy/"
 
 # Menu links. Use the page's exact URL, with trailing slash: it avoids a
 # redirect, lets the theme highlight the current page's menu item, and

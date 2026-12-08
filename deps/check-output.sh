@@ -51,6 +51,18 @@ while IFS= read -r f; do
 	fail "URL replaced by template escaping (#ZgotmplZ) in $f"
 done < <(grep -rlF 'ZgotmplZ' "$dir")
 
+# Pages load styles, scripts, and fonts only from this site, except Google
+# Analytics: content/about/privacy.md promises no other third parties.
+# Checks absolute (https://, //) URLs in <script src> and <link href>
+# (stylesheets, preloads, icons); <a> links and the site's own URLs
+# (canonical, RSS) are fine. Quotes are optional: --minify drops them.
+while IFS= read -r f; do
+	urls=$(grep -oE '<(script|link)[^>]* (src|href)="?(https?:)?//[^" >]+' "$f" |
+		grep -oE '(https?:)?//[^" >]+$' |
+		grep -vE '^(https?:)?//(www\.googletagmanager\.com|jgoldfar\.github\.io)/')
+	[ -n "$urls" ] && fail "third-party resource in $f (update content/about/privacy.md if intended): $(echo $urls)"
+done < <(find "$dir" -name '*.html' -print)
+
 if [ "$failed" -eq 0 ]; then
 	echo "check-output: OK"
 fi

@@ -1,0 +1,14 @@
+{{- /*
+  Returns the dimensions of a raster image under static/, for <img> width
+  and height attributes (they let the browser reserve space, so the page
+  doesn't jump as images load). Returns nothing for SVGs and for missing
+  files; size those with CSS instead.
+
+  Usage: {{ with partial "image-size.html" "img/logo.png" }}width="{{ .Width }}" height="{{ .Height }}"{{ end }}
+*/ -}}
+{{- $local := path.Join "static" . -}}
+{{- $result := false -}}
+{{- if and (fileExists $local) (ne (path.Ext .) ".svg") -}}
+  {{- $result = imageConfig $local -}}
+{{- end -}}
+{{- return $result -}}

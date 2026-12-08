@@ -2,7 +2,6 @@
 title: "Working with Me: Full-Time and Contract"
 description: "Jonathan Goldfarb is open to full-time roles and contract engagements: collaborative discovery, design and implementation, and training, workshops, and consulting."
 draft: false
-layout: "single"
 ---
 
 I am available for full-time roles and for contract engagements.

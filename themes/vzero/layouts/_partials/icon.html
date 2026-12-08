@@ -1,0 +1,15 @@
+{{- /*
+  Inline SVG icon from assets/icons/NAME.svg (see assets/icons/LICENSE.txt).
+  Usage: {{ partial "icon.html" "envelope" }}
+
+  Icons are decorative (aria-hidden): the link or button around an icon
+  must carry its own accessible name, e.g. visually hidden text.
+  Inlining avoids an icon font (a render-blocking request) and a third-party
+  CDN; each icon is only a few hundred bytes.
+  A missing icon fails the build instead of rendering an empty box.
+*/ -}}
+{{- with resources.Get (printf "icons/%s.svg" .) -}}
+  {{- replace .Content "<svg " `<svg class="icon" aria-hidden="true" focusable="false" ` 1 | safeHTML -}}
+{{- else -}}
+  {{- errorf "icon.html: no icon named %q in assets/icons/ (see assets/icons/LICENSE.txt)" . -}}
+{{- end -}}

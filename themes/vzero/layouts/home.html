@@ -1,0 +1,10 @@
+{{- /*
+  Home page. Each section partial checks its own params.<section>.enable
+  and data/<section>/ files, and renders nothing when either is missing.
+*/ -}}
+{{ define "main" }}
+{{ partial "home/hero.html" . }}
+{{ partial "home/features.html" . }}
+{{ partial "home/testimonials.html" . }}
+{{ partial "home/clients.html" . }}
+{{ end }}

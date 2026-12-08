@@ -1,0 +1,18 @@
+{{- /*
+  Section list pages (e.g. /about/ if it were rendered): the section's own
+  content, then links to its pages. No section is rendered today; this
+  exists so a new section gets a usable page instead of an empty one.
+*/ -}}
+{{ define "main" }}
+{{ partial "page-heading.html" . }}
+<div class="container prose">
+  {{ .Content }}
+  {{- with .Pages }}
+  <ul>
+    {{- range . }}
+    <li><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>{{ with .Description }} – {{ . }}{{ end }}</li>
+    {{- end }}
+  </ul>
+  {{- end }}
+</div>
+{{ end }}

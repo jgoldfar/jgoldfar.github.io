@@ -1,0 +1,7 @@
+{{- /* Default layout for regular pages. */ -}}
+{{ define "main" }}
+{{ partial "page-heading.html" . }}
+<div class="container prose">
+  {{ .Content }}
+</div>
+{{ end }}

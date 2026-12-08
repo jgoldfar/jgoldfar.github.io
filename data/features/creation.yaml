@@ -1,5 +1,5 @@
 weight: 5
 name: "Consultation"
-icon: "fas fa-lightbulb"
+icon: "lightbulb"
 url: "/contact/"
 description: "Change. Identifying problems, discovering requirements, building specifications, assessing solution strategies, and evaluating results. Available for full-time roles, contract work, training, and consulting."

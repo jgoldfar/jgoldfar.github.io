@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ site.Language.Locale }}">
+<head>
+  {{ partial "head.html" . }}
+</head>
+<body>
+  {{- /* First focusable element: lets keyboard users jump past the nav. */}}
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    {{ partial "topbar.html" . }}
+    {{ partial "nav.html" . }}
+  </header>
+
+  <main id="main" tabindex="-1">
+    {{ block "main" . }}{{ end }}
+  </main>
+
+  {{ partial "footer.html" . }}
+
+  {{- /* Hugo's built-in GA4 snippet: async, and honours privacy.googleAnalytics
+       (respectDoNotTrack) in hugo.toml. Keep content/about/privacy.md in sync. */}}
+  {{ template "_internal/google_analytics.html" . }}
+</body>
+</html>

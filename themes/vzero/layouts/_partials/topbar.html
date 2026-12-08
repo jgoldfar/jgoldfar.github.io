@@ -1,0 +1,37 @@
+{{- /*
+  Thin bar above the navigation: optional short text, email and phone links
+  (params.email, params.phone, params.phone_display), and the `topbar`
+  menu's social links on the right.
+
+  Each [[menu.topbar]] entry needs `name` (the accessible label, read by
+  screen readers) and `params.icon` (a file name in assets/icons/).
+*/ -}}
+{{- with site.Params.topbar }}{{ if .enable }}
+<div class="topbar">
+  <div class="container topbar__inner">
+    <p class="topbar__contact">
+      {{- with .text }}<span class="topbar__text">{{ . | markdownify }}</span>{{ end }}
+      {{- with site.Params.email }}
+      <a href="mailto:{{ . }}">{{ partial "icon.html" "envelope" }}{{ . }}</a>
+      {{- end }}
+      {{- with site.Params.phone }}
+      {{- /* safeURL: Go's template escaping only trusts http(s) and mailto
+           URLs, and would replace a tel: link with "#ZgotmplZ". */}}
+      <a href="{{ printf "tel:%s" . | safeURL }}">{{ partial "icon.html" "phone" }}{{ site.Params.phone_display | default . }}</a>
+      {{- end }}
+    </p>
+    {{- with site.Menus.topbar }}
+    <ul class="social" aria-label="Profiles and contact">
+      {{- range .ByWeight }}
+      <li>
+        <a href="{{ .URL }}"{{ if strings.HasPrefix .URL "http" }} rel="me noopener"{{ end }}>
+          {{- partial "icon.html" (.Params.icon | default "") -}}
+          <span class="visually-hidden">{{ .Name }}</span>
+        </a>
+      </li>
+      {{- end }}
+    </ul>
+    {{- end }}
+  </div>
+</div>
+{{- end }}{{ end }}

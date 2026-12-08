@@ -1,0 +1,55 @@
+{{- /*
+  Contact page: select with `layout: contact` in a page's front matter.
+  Left: the page content, then a form that POSTs to params.formspree_action
+  (omit the param to hide the form). Right: params.address (trusted HTML),
+  headed by the i18n string contactAddrTitle.
+
+  The form is plain HTML: Formspree shows its own confirmation page and
+  emails the submission. `_gotcha` is Formspree's spam honeypot (people never
+  see or fill it; bots that do are dropped) and `_subject` sets the email
+  subject. https://help.formspree.io/hc/en-us/articles/360013470814
+*/ -}}
+{{ define "main" }}
+{{ partial "page-heading.html" . }}
+<div class="container contact">
+  <div class="contact__main">
+    <div class="prose">
+      {{ .Content }}
+    </div>
+
+    {{- with site.Params.formspree_action }}
+    <section aria-labelledby="contact-form-title">
+      <h2 class="section-title" id="contact-form-title">{{ i18n "contactForm" }}</h2>
+      <form class="form" method="post" action="{{ . }}">
+        <input type="hidden" name="_subject" value="{{ printf "Message via %s" site.Title }}">
+        <div class="form__honeypot" aria-hidden="true">
+          <label>Leave this field empty <input type="text" name="_gotcha" tabindex="-1" autocomplete="off"></label>
+        </div>
+        <div class="form__row">
+          <div class="form__field">
+            <label for="name">{{ i18n "contactName" }}</label>
+            <input type="text" id="name" name="name" autocomplete="name" required>
+          </div>
+          <div class="form__field">
+            <label for="email">{{ i18n "contactMail" }}</label>
+            <input type="email" id="email" name="email" autocomplete="email" required>
+          </div>
+        </div>
+        <div class="form__field">
+          <label for="message">{{ i18n "contactMessage" }}</label>
+          <textarea id="message" name="message" rows="6" required></textarea>
+        </div>
+        <p><button type="submit" class="btn">{{ partial "icon.html" "envelope" }}{{ i18n "contactSend" }}</button></p>
+      </form>
+    </section>
+    {{- end }}
+  </div>
+
+  {{- with site.Params.address }}
+  <aside class="contact__aside" aria-labelledby="contact-aside-title">
+    <h2 id="contact-aside-title">{{ i18n "contactAddrTitle" }}</h2>
+    {{ . | safeHTML }}
+  </aside>
+  {{- end }}
+</div>
+{{ end }}

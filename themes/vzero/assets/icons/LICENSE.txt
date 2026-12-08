@@ -1,0 +1,16 @@
+Icons in this directory are from Font Awesome Free 7.3.1
+(https://fontawesome.com), Copyright 2026 Fonticons, Inc., licensed under
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The licence
+comment was removed from each file to keep the inline SVG small; the
+attribution is in the site footer (layouts/_partials/footer.html).
+
+Each file is unmodified apart from that comment. To add an icon, copy its
+SVG from the Font Awesome Free package (svgs/{solid,regular,brands}/NAME.svg),
+remove the <!--! ... --> comment, and save it here as NAME.svg; templates
+then render it with {{ partial "icon.html" "NAME" }}.
+
+The FA 5 class names used before 2026-12 map as follows:
+  fas fa-compress-arrows-alt -> down-left-and-up-right-to-center
+  fa fa-asterisk             -> asterisk
+  fas fa-lightbulb           -> lightbulb
+  fas fa-home                -> house

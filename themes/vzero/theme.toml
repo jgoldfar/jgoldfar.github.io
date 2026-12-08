@@ -1,16 +1,18 @@
 name = "JGv0"
 license = "MIT"
 licenselink = "https://github.com/devcows/hugo-universal-theme/blob/master/LICENSE"
-description = "A port of the Universal theme, vendored and customized by JG"
+description = "Personal-site theme derived from the Universal theme; vendored and rewritten by JG (no Bootstrap, jQuery, or JavaScript)"
 homepage = "https://github.com/devcows/hugo-universal-theme"
-tags = ["blog", "company", "portfolio", "projects", "minimal", "responsive"]
-features = ["blog", "themes", "disqus", "minimal", "responsive"]
-min_version = 0.15
+tags = ["company", "portfolio", "minimal", "responsive"]
+features = ["responsive", "accessible", "no-javascript"]
+# layouts/ uses the template system introduced in Hugo 0.146
+# (baseof.html, home.html, page.html, _partials/).
+min_version = "0.146.0"
 
 [author]
+    name = "Jonathan Goldfarb"
 
-
-# If Porting existing theme
+# Ported from:
 [original]
     author = "devcows"
     homepage = "https://github.com/devcows"

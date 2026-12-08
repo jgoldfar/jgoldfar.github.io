@@ -1,0 +1,49 @@
+{{- /*
+  Footer columns (each shown only if its param is set):
+    params.about_us  – trusted HTML from hugo.toml
+    params.address   – trusted HTML from hugo.toml, plus a link to
+                       params.contact_url (default "/contact/")
+  Bottom bar: params.copyright, the `footer` menu (e.g. the privacy notice),
+  and credits. The Bootstrapious link is a condition of the original
+  template's licence, and the Font Awesome credit is required by the icons'
+  CC BY 4.0 licence (assets/icons/LICENSE.txt): keep both.
+*/ -}}
+<footer class="site-footer">
+  {{- if or site.Params.about_us site.Params.address }}
+  <div class="container site-footer__columns">
+    {{- with site.Params.about_us }}
+    <section>
+      <h2>{{ i18n "aboutUs" }}</h2>
+      {{ . | safeHTML }}
+    </section>
+    {{- end }}
+    {{- with site.Params.address }}
+    <section>
+      <h2>{{ i18n "contactTitle" }}</h2>
+      {{ . | safeHTML }}
+      <p><a class="btn btn--inverse" href="{{ site.Params.contact_url | default "/contact/" | relLangURL }}">{{ i18n "contactGoTo" }}</a></p>
+    </section>
+    {{- end }}
+  </div>
+  {{- end }}
+
+  <div class="site-footer__bottom">
+    <div class="container site-footer__bottom-inner">
+      {{- with site.Params.copyright }}<p>{{ . | safeHTML }}</p>{{ end }}
+      {{- with site.Menus.footer }}
+      <ul class="site-footer__menu">
+        {{- range .ByWeight }}
+        <li><a href="{{ .URL }}"{{ if eq $.RelPermalink .URL }} aria-current="page"{{ end }}>{{ .Name }}</a></li>
+        {{- end }}
+      </ul>
+      {{- end }}
+      {{- /* Required credits, deliberately low-key: last, smallest, and
+           muted (still AA contrast). */}}
+      <p class="site-footer__credits">
+        {{ i18n "creditsDesign" }} <a href="https://bootstrapious.com/p/universal-business-e-commerce-template">Bootstrapious</a>
+        / <a href="https://github.com/devcows/hugo-universal-theme">DevCows</a>.
+        {{ i18n "iconsBy" }} <a href="https://fontawesome.com">Font Awesome</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).
+      </p>
+    </div>
+  </div>
+</footer>

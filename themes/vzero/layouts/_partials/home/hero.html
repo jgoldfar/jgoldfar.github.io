@@ -1,0 +1,44 @@
+{{- /*
+  Home page introduction: an <h1> headline, a lead sentence, then one
+  card per data/carousel/*.yaml file, sorted by `weight`.
+    Headline: `headline` in content/_index.md front matter, else the page
+    title. The header logo already shows the name, so the visible headline
+    says what the person does; the title is kept at the start of the <h1>
+    as visually hidden text, so screen readers and search engines still
+    read the name as part of the page's main heading.
+    Lead: `lead` in content/_index.md front matter, else its `description`.
+    Card fields: title, description (trusted HTML), image (path under
+    static/, decorative), href (optional link on the title).
+  Shown when params.carousel.enable = true. (The data directory keeps its
+  old "carousel" name; the cards are a static grid, not a slider, so
+  everything is visible without waiting or clicking.)
+*/ -}}
+{{- if site.Params.carousel.enable }}
+<section class="hero" aria-labelledby="hero-title">
+  <div class="container">
+    {{- with .Params.headline }}
+    <h1 id="hero-title"><span class="visually-hidden">{{ $.Title }}: </span>{{ . | markdownify }}</h1>
+    {{- else }}
+    <h1 id="hero-title">{{ .Title }}</h1>
+    {{- end }}
+    {{- with .Params.lead | default .Description }}
+    <p class="hero__lead">{{ . | markdownify }}</p>
+    {{- end }}
+    {{- with hugo.Data.carousel }}
+    <ul class="hero__cards" role="list">
+      {{- range sort . "weight" }}
+      <li class="card">
+        {{- with .image }}
+        <img class="card__image" src="{{ . | relURL }}" alt="">
+        {{- end }}
+        <h2 class="card__title">
+          {{- with .href }}<a href="{{ . }}">{{ end }}{{ .title | safeHTML }}{{ with .href }}</a>{{ end -}}
+        </h2>
+        {{ .description | safeHTML }}
+      </li>
+      {{- end }}
+    </ul>
+    {{- end }}
+  </div>
+</section>
+{{- end }}

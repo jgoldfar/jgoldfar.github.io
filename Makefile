@@ -172,16 +172,28 @@ static/img/apple-touch-icon.png: static/img/favicon-master.svg
 static/img/sharing-default.png: static/img/linkedin-featured.svg
 	inkscape -w 1200 -h 630 -o $@ $<
 
-static/img/logo-small.png: static/img/logo-pacifico.svg
-	inkscape -w 241 -h 42 -o $@ $<
-
+# Header logo (params.logo), at 1x, 2x, and 3x pixel density. The theme
+# shows logo.png at its own pixel size (321x56 CSS px) and lists any
+# logo@2x.png / logo@3x.png next to it in `srcset`, so high-density screens
+# (2x: most laptops; 3x: many phones) download a sharp copy and others
+# don't pay for the larger files. Scale all three together: the @Nx files
+# must be exactly N times logo.png, or the logo displays at the wrong size.
+LOGO_W:=321
+LOGO_H:=56
 static/img/logo.png: static/img/logo-pacifico.svg
-	inkscape -w 321 -h 56 -o $@ $<
+	inkscape -w $(LOGO_W) -h $(LOGO_H) -o $@ $<
+
+static/img/logo@2x.png: static/img/logo-pacifico.svg
+	inkscape -w $$(( $(LOGO_W) * 2 )) -h $$(( $(LOGO_H) * 2 )) -o $@ $<
+
+static/img/logo@3x.png: static/img/logo-pacifico.svg
+	inkscape -w $$(( $(LOGO_W) * 3 )) -h $$(( $(LOGO_H) * 3 )) -o $@ $<
 
 # List of images to create under static/img
 IMG_CONVERT:=									\
-logo-small.png									\
 logo.png										\
+logo@2x.png										\
+logo@3x.png										\
 sharing-default.png								\
 apple-touch-icon.png							\
 favicon.ico

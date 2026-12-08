@@ -1,0 +1,23 @@
+{{- /*
+  One box per data/features/*.yaml file, sorted by `weight`.
+    Fields: name, description (Markdown), icon (file name in assets/icons/),
+    url (optional link on the name).
+  Shown when params.features.enable = true.
+*/ -}}
+{{- if site.Params.features.enable }}{{ with hugo.Data.features }}
+<section class="band features">
+  <div class="container">
+    <ul class="features__list" role="list">
+      {{- range sort . "weight" }}
+      <li class="feature">
+        {{- with .icon }}<span class="feature__icon">{{ partial "icon.html" . }}</span>{{ end }}
+        <h2 class="feature__title">
+          {{- with .url }}<a href="{{ . }}">{{ end }}{{ .name | markdownify }}{{ with .url }}</a>{{ end -}}
+        </h2>
+        <p>{{ .description | markdownify }}</p>
+      </li>
+      {{- end }}
+    </ul>
+  </div>
+</section>
+{{- end }}{{ end }}

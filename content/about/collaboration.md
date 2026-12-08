@@ -2,7 +2,6 @@
 title: "Collaborative Discovery"
 description: "How Jonathan Goldfarb approaches collaborative discovery: people-first, results-driven partnerships that turn stakeholder insight into operational improvements."
 draft: false
-layout: "single"
 ---
 
 I define collaboration as inclusive, results-driven partnerships built around common goals; in my work, I prioritize connection and communication to unlock the insights necessary to increase efficiency and deliver operational benefits.

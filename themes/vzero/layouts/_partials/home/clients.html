@@ -1,0 +1,26 @@
+{{- /*
+  Logo grid, one entry per data/clients/*.yaml file (files sort by name).
+    Fields: name (alt text), image (path under static/), url (optional).
+  Shown when params.clients.enable = true. Heading: params.clients.title;
+  params.clients.subtitle (Markdown) is optional.
+*/ -}}
+{{- with site.Params.clients }}{{ if .enable }}{{ with hugo.Data.clients }}
+<section class="band band--gray clients" aria-labelledby="clients-title">
+  <div class="container">
+    <h2 class="section-title" id="clients-title">{{ site.Params.clients.title | default "Clients" }}</h2>
+    {{- with site.Params.clients.subtitle }}
+    <p class="lead">{{ . | markdownify }}</p>
+    {{- end }}
+    <ul class="logo-grid" role="list">
+      {{- range . }}
+      <li>
+        {{- with .url }}<a href="{{ . }}">{{ end -}}
+        <img src="{{ .image | relURL }}" alt="{{ .name }}" loading="lazy" decoding="async"
+          {{- with partial "image-size.html" .image }} width="{{ .Width }}" height="{{ .Height }}"{{ end }}>
+        {{- with .url }}</a>{{ end }}
+      </li>
+      {{- end }}
+    </ul>
+  </div>
+</section>
+{{- end }}{{ end }}{{ end }}

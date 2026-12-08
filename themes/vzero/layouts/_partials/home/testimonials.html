@@ -1,0 +1,35 @@
+{{- /*
+  One quote per data/testimonials/*.yaml file (files sort by name).
+    Fields: text (Markdown), name, position, avatar (optional, path under
+    static/).
+  Shown when params.testimonials.enable = true and at least one file exists.
+  Section heading: params.testimonials.title; params.testimonials.subtitle
+  (Markdown) is an optional introduction.
+*/ -}}
+{{- with site.Params.testimonials }}{{ if .enable }}{{ with hugo.Data.testimonials }}
+<section class="band band--texture testimonials" aria-labelledby="testimonials-title">
+  <div class="container">
+    <h2 class="section-title" id="testimonials-title">{{ site.Params.testimonials.title | default "Testimonials" }}</h2>
+    {{- with site.Params.testimonials.subtitle }}
+    <p class="lead">{{ . | markdownify }}</p>
+    {{- end }}
+    <ul class="testimonials__list" role="list">
+      {{- range . }}
+      <li>
+        <figure class="testimonial">
+          <blockquote>{{ .text | markdownify }}</blockquote>
+          <figcaption>
+            {{- with .avatar }}
+            <img src="{{ . | relURL }}" alt="" loading="lazy" decoding="async"
+              {{- with partial "image-size.html" . }} width="{{ .Width }}" height="{{ .Height }}"{{ end }}>
+            {{- end }}
+            <span class="testimonial__name">{{ .name }}</span>
+            {{- with .position }}<span class="testimonial__position">{{ . }}</span>{{ end }}
+          </figcaption>
+        </figure>
+      </li>
+      {{- end }}
+    </ul>
+  </div>
+</section>
+{{- end }}{{ end }}{{ end }}

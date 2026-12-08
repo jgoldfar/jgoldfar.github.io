@@ -1,116 +1,36 @@
-- id: home
-  translation: "Home"
+# Labels used by the theme's templates. The site can override any entry in
+# its own i18n/en.yaml (it overrides contactAddrTitle).
 
-- id: templateBy
-  translation: "Template by"
-
-- id: portedBy
-  translation: "Ported to Hugo by"
-
-- id: contactGoTo
-  translation: "Go to contact page"
-
-- id: contactAddrTitle
-  translation: "Address"
-
+# Footer
+- id: aboutUs
+  translation: "About"
 - id: contactTitle
   translation: "Contact"
+- id: contactGoTo
+  translation: "Go to contact page"
+- id: creditsDesign
+  translation: "Design based on Universal by"
+- id: iconsBy
+  translation: "Icons:"
 
+# Contact page (layouts/contact.html)
+- id: contactAddrTitle
+  translation: "Address"
 - id: contactForm
   translation: "Contact form"
-
 - id: contactName
-  translation: "Your Name"
-
+  translation: "Your name"
 - id: contactMail
-  translation: "Your Email"
-
+  translation: "Your email"
 - id: contactMessage
-  translation: "Your Message"
-
+  translation: "Your message"
 - id: contactSend
-  translation: "Send Message"
+  translation: "Send message"
 
-- id: navHome
-  translation: "go to homepage"
-
-- id: navToggle
-  translation: "Toggle Navigation"
-
-- id: categoriesTitle
-  translation: "Categories"
-
-- id: searchTitle
-  translation: "Search"
-
-- id: tagsTitle
-  translation: "Tags"
-
-- id: continueReading
-  translation: "Continue reading"
-
-- id: readMore
-  translation: "Read more"
-
-- id: authorBy
-  translation: "By"
-
-- id: recentPosts
-  translation: "Recent posts"
-
-- id: aboutUs
-  translation: "About us"
-
-- id: newer
-  translation: "Newer"
-
-- id: older
-  translation: "Older"
-
-- id: publishedOn
-  translation: "on"
-
+# 404 page
 - id: 404Error
-  translation: "Error 404: Page not found"
-
+  translation: "Page not found"
 - id: 404Message
-  translation: "We are sorry – this page is not here anymore"
-
+  translation: "Sorry, this page isn't here anymore."
 - id: 404NavHome
-  translation: "Go to homepage"
-
-- id: January
-  translation: January
-
-- id: February
-  translation: February
-
-- id: March
-  translation: March
-
-- id: April
-  translation: April
-
-- id: May
-  translation: May
-
-- id: June
-  translation: June
-
-- id: July
-  translation: July
-
-- id: August
-  translation: August
-
-- id: September
-  translation: September
-
-- id: October
-  translation: October
-
-- id: November
-  translation: November
-
-- id: December
-  translation: December
+  translation: "Go to the home page"

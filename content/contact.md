@@ -1,8 +1,7 @@
 ---
 title: "About & Contact"
 description: "About Jonathan Goldfarb, Ph.D.: a technical contributor and project generalist across commerce, defense, finance, and medical data, open to full-time and contract roles."
-id: "contact"
-layout: "single"
+layout: "contact"
 ---
 
 I am an experienced technical contributor and project generalist with a demonstrated ability to negotiate requirements, resources, and risks.

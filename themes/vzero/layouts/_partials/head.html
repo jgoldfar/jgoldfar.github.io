@@ -1,0 +1,65 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{- /* Page titles carry the site name so browser tabs, bookmarks and search
+     results say whose site this is; the home page is just the site title. */}}
+{{- $title := .Title | markdownify | plainify }}
+{{- $fullTitle := cond (or .IsHome (eq $title site.Title)) site.Title (printf "%s | %s" $title site.Title) }}
+{{- $description := .Description | default site.Params.defaultDescription | markdownify | plainify }}
+<title>{{ $fullTitle }}</title>
+<meta name="description" content="{{ $description }}">
+<meta name="author" content="{{ site.Params.author }}">
+<link rel="canonical" href="{{ .Permalink }}">
+
+{{- /* Stylesheet: fonts.css (a template, so the font URL gets its
+     fingerprint) + main.css + an optional site-level assets/css/custom.css,
+     joined into one minified, fingerprinted file. The fingerprint in the
+     file name busts caches only when the CSS changes, and `integrity` lets
+     the browser refuse a tampered copy. */}}
+{{- $font := resources.Get "fonts/roboto-latin-wght-normal.woff2" | fingerprint }}
+{{- $css := slice
+      (resources.Get "css/fonts.css" | resources.ExecuteAsTemplate "css/fonts.css" .)
+      (resources.Get "css/main.css") }}
+{{- with resources.Get "css/custom.css" }}{{ $css = $css | append . }}{{ end }}
+{{- $css = $css | resources.Concat "css/site.css" | minify | fingerprint }}
+{{- /* Start the font download before the CSS is parsed; `crossorigin` is
+     required for font preloads, even same-origin ones. */}}
+<link rel="preload" href="{{ $font.RelPermalink }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+
+<link rel="icon" href="{{ "img/favicon.ico" | relURL }}" sizes="any">
+<link rel="apple-touch-icon" href="{{ "img/apple-touch-icon.png" | relURL }}">
+{{- with .OutputFormats.Get "rss" }}
+<link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink }}" title="{{ site.Title }}">
+{{- end }}
+
+{{- /* Link previews (LinkedIn, Slack, etc.) read Open Graph; X falls back to
+     og:* for everything except the card type. Image: the page's first
+     `images` front-matter entry, else params.default_sharing_image; both
+     are paths under static/. */}}
+{{- $image := site.Params.default_sharing_image }}
+{{- with .Params.images }}{{ $image = index . 0 }}{{ end }}
+<meta property="og:site_name" content="{{ site.Title }}">
+<meta property="og:locale" content="{{ replace site.Language.Locale "-" "_" }}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ .Permalink }}">
+<meta property="og:title" content="{{ $title }}">
+<meta property="og:description" content="{{ $description }}">
+{{- with $image }}
+  {{- $local := path.Join "static" . }}
+  {{- if not (fileExists $local) }}
+    {{- errorf "head.html: sharing image %q not found under static/ (page %s)" . $.RelPermalink }}
+  {{- end }}
+<meta property="og:image" content="{{ . | absURL }}">
+  {{- if ne (path.Ext .) ".svg" }}
+    {{- with imageConfig $local }}
+<meta property="og:image:width" content="{{ .Width }}">
+<meta property="og:image:height" content="{{ .Height }}">
+    {{- end }}
+  {{- end }}
+  {{- with $.Params.images_alt }}
+<meta property="og:image:alt" content="{{ . | plainify }}">
+  {{- end }}
+<meta name="twitter:card" content="summary_large_image">
+{{- else }}
+<meta name="twitter:card" content="summary">
+{{- end }}
