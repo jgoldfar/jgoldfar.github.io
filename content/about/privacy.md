@@ -41,6 +41,6 @@ Links to other sites, such as LinkedIn, GitHub, and Instagram, are covered by th
 
 ## Questions and requests
 
-To ask what information I have from you, or to have it corrected or deleted, email [jgoldfar+privacy@gmail.com](mailto:jgoldfar+privacy@gmail.com).
+To ask what information I have from you, or to have it corrected or deleted, email [jgoldfar+privacy@gmail.com](mailto:jgoldfar%2Bprivacy@gmail.com).
 
 If what this site collects changes, I will update this page and the date above.

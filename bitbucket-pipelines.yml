@@ -15,6 +15,9 @@ pipelines:
           # Start from an empty public/: Hugo never removes stale files.
           - rm -rf public
           - make generate-min
+          # Same checks as GitHub Actions; a fallback build that fails them
+          # shouldn't be deployed.
+          - make check
         # Download public/ from the pipeline run to host the site elsewhere
         # if GitHub Pages is unavailable.
         artifacts:

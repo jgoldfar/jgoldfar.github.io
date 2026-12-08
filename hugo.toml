@@ -45,6 +45,24 @@ theme = "vzero"
 [markup.goldmark.renderer]
     unsafe = false
 
+# Render Markdown links with Goldmark itself, not Hugo's embedded link hook
+# (the default since v0.171). The embedded hook's template escaping rewrites
+# tel: links to "#ZgotmplZ", breaking the phone links in content/.
+# Internal links use {{< relref >}}, so the hook's path resolution isn't needed.
+[markup.goldmark.renderHooks.link]
+    useEmbedded = "never"
+
+# Copy static/ as usual, minus macOS Finder metadata, so local builds publish
+# the same files as CI (where .DS_Store never exists: it's gitignored).
+# In the project config, a mount replaces only that component's default
+# mount (here static/); content/, layouts/, etc. keep theirs.
+# `files` is a glob slice: "! " patterns exclude, the rest include.
+# https://gohugo.io/configuration/module/#files
+[[module.mounts]]
+    source = "static"
+    target = "static"
+    files = ["! .DS_Store", "! **/.DS_Store", "**"]
+
 # Only parameters read by themes/vzero are set here.
 [params]
     author = "Jonathan Goldfarb, Ph.D."
@@ -74,6 +92,10 @@ theme = "vzero"
 
     # Style options: default (light-blue), blue, green, marsala, pink, red, turquoise, violet
     style = "default"
+
+    # Footer "Go to contact page" button; the theme's default lacks the
+    # trailing slash (see the menu comment below).
+    contact_url = "/contact/"
 
     # The contact form POSTs directly to Formspree, which emails submissions.
     formspree_action = "https://formspree.io/f/mjvpnqkl"
@@ -186,11 +208,13 @@ theme = "vzero"
 #     rel = "alternate"
 #     type = "application/rss+xml"
 
-# Menu links
+# Menu links. Use the page's exact URL, with trailing slash: it avoids a
+# redirect, lets the theme highlight the current page's menu item, and
+# `make check-links` rejects directory links without one.
 [[menu.main]]
     name = "Working with Me"
     weight = 1
-    url  = "/about/services"
+    url  = "/about/services/"
 
 # [[menu.main]]
 #     name = "Blog"
@@ -205,4 +229,4 @@ theme = "vzero"
 [[menu.main]]
     name = "About & Contact"
     weight = 1
-    url = "/contact"
+    url = "/contact/"

@@ -2,8 +2,13 @@ name: Build Hugo site using Github pages
 # Demo script from https://gohugo.io/hosting-and-deployment/hosting-on-github/
 on:
   push:
+  # Scheduled rebuild and redeploy, Tuesdays and Thursdays. Two entries so the
+  # weekly-checks job can run on Tuesdays only (it matches the cron string).
   schedule:
-    - cron: '30 5 * * 2,4'
+    - cron: '30 5 * * 2'
+    - cron: '30 5 * * 4'
+  # Manual run: rebuild/redeploy from main, plus the weekly checks.
+  workflow_dispatch:
 
 concurrency:
   cancel-in-progress: true
@@ -34,6 +39,10 @@ jobs:
       - name: Build with Hugo
         run: |
           make generate-min
+
+      - name: Check built site (output regressions, internal links)
+        run: |
+          make check
   build:
     name: Build pages for deployment
     needs: verify
@@ -74,3 +83,41 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Network-dependent checks, weekly (Tuesday's scheduled run) or on manual
+  # runs. Not a dependency of build/deploy, so it never blocks a deploy.
+  # Only a broken hard dependency (external CSS/JS/images the pages load)
+  # fails this job; the other steps only report.
+  weekly-checks:
+    name: Weekly external checks and version report
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '30 5 * * 2'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the repository to generate the site
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Setup Hugo version
+        run: |
+          make hugo-env
+
+      - name: Build with Hugo
+        run: |
+          make generate-min
+
+      - name: Report pinned tool versions behind latest release (report-only)
+        run: |
+          make report-staleness
+
+      - name: Report broken external links (report-only)
+        if: ${{ !cancelled() }}
+        run: |
+          make report-external-links
+
+      - name: Check external resources the pages load (fails if broken)
+        if: ${{ !cancelled() }}
+        run: |
+          make check-dependencies

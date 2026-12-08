@@ -74,6 +74,36 @@ $(HUGO): | bin/${HUGO_TARBALL}
 .PRECIOUS: ${HUGO}
 endif
 
+### htmltest: link/image checker for the built site (see `make check`)
+# https://github.com/wjdp/htmltest. Installed the same way as Hugo: built
+# with Go on macOS; on Linux (CI), a checksum-verified release binary.
+HTMLTEST:=bin/htmltest
+HTMLTEST_VERSION:=0.17.0
+ifeq (${UNAME},Darwin)
+$(HTMLTEST):
+	GOBIN=${LOCAL_BASE_PATH}/bin go install github.com/wjdp/htmltest@v$(HTMLTEST_VERSION)
+.PRECIOUS: ${HTMLTEST}
+endif
+ifeq (${UNAME},Linux)
+HTMLTEST_RELEASE_URL:=https://github.com/wjdp/htmltest/releases/download/v${HTMLTEST_VERSION}
+HTMLTEST_TARBALL:=htmltest_${HTMLTEST_VERSION}_linux_amd64.tar.gz
+HTMLTEST_CHECKSUMS:=htmltest_${HTMLTEST_VERSION}_checksums.txt
+
+# Same verification as the Hugo tarball above.
+bin/${HTMLTEST_TARBALL}:
+	mkdir -p $(dir $@)
+	curl -fsSL ${HTMLTEST_RELEASE_URL}/${HTMLTEST_TARBALL} -o $@
+	curl -fsSL ${HTMLTEST_RELEASE_URL}/${HTMLTEST_CHECKSUMS} -o bin/${HTMLTEST_CHECKSUMS}
+	cd bin && grep ' ${HTMLTEST_TARBALL}$$' ${HTMLTEST_CHECKSUMS} | sha256sum --check - \
+		|| { $(RM) ${HTMLTEST_TARBALL}; exit 1; }
+.PRECIOUS: bin/${HTMLTEST_TARBALL}
+
+# Extract only the binary: the tarball's README.md would overwrite Hugo's.
+$(HTMLTEST): | bin/${HTMLTEST_TARBALL}
+	cd bin && tar xzf ${HTMLTEST_TARBALL} htmltest
+.PRECIOUS: ${HTMLTEST}
+endif
+
 .PHONY: hugo-env
 hugo-env: $(HUGO)
 	$(HUGO) --help
@@ -196,7 +226,38 @@ generate-min: $(HUGO) $(HUGOFILE) ## Generate the deployable site into public/
 
 # Removes build outputs and the downloaded Hugo. Hugo never deletes stale
 # files from public/, so run this before a build you intend to inspect.
-clean: ## Remove public/ and the downloaded Hugo binary
-	$(RM) -r public
+### Checks on the built site
+# Run these after `make generate-min`; they read public/ and don't rebuild it.
+#
+# Deterministic, so they fail the build (both CI systems, every push):
+check: check-output check-links ## Check public/: output regressions and internal links (fails on problems)
+.PHONY: check
+
+# Pages/files that must (not) exist, titles and descriptions, forbidden strings.
+check-output:
+	bash deps/check-output.sh public
+.PHONY: check-output
+
+# Internal links, images, and scripts; images must have an alt attribute.
+check-links: $(HTMLTEST)
+	$(HTMLTEST) --skip-external --conf deps/htmltest.yml
+.PHONY: check-links
+
+# Network-dependent, run weekly by GitHub Actions (job weekly-checks):
+check-dependencies: $(HTMLTEST) ## Check external CSS/JS/images the pages load (network; fails if any are broken)
+	$(HTMLTEST) --conf deps/htmltest-dependencies.yml
+.PHONY: check-dependencies
+
+report-external-links: $(HTMLTEST) ## Report broken external links (network; warns, doesn't fail on them)
+	$(HTMLTEST) --conf deps/htmltest.yml
+.PHONY: report-external-links
+
+report-staleness: ## Report pinned tool versions behind their latest release (network; never fails)
+	bash deps/report-staleness.sh $(HUGO_VERSION) $(HTMLTEST_VERSION)
+.PHONY: report-staleness
+
+clean: ## Remove public/ and the downloaded Hugo and htmltest binaries
+	$(RM) -r public bin/htmltest-cache bin/htmltest-dependencies-cache
 	$(RM) ${HUGO} bin/LICENSE bin/README.md bin/hugo_*.tar.gz bin/hugo_*_checksums.txt
+	$(RM) ${HTMLTEST} bin/htmltest_*.tar.gz bin/htmltest_*_checksums.txt
 .PHONY: clean
