@@ -48,7 +48,8 @@ theme = "vzero"
 # Only parameters read by themes/vzero are set here.
 [params]
     author = "Jonathan Goldfarb, Ph.D."
-    defaultDescription = "Jonathan Goldfarb, Online."
+    # Fallback for pages without a `description:`; keep in step with content/_index.md.
+    defaultDescription = "Jonathan Goldfarb, Ph.D.: technical program management and systems analysis, from engineering to product. Open to full-time and contract roles."
     # mainSections = ["blog"]
 
     # twitter_site = "jgoldfar" # the Twitter handle of your site (without the '@')
@@ -63,8 +64,7 @@ theme = "vzero"
 
     logo = "img/logo.png"
     logo_small = "img/logo-small.png"
-    address = """<p class='text-uppercase'><strong>Jonathan Goldfarb</strong>
-        <br />Bend, OR</p>"""
+    address = """<p class='text-uppercase'><strong>Jonathan Goldfarb</strong></p>"""
 
     # Style options: default (light-blue), blue, green, marsala, pink, red, turquoise, violet
     style = "default"
@@ -82,11 +82,11 @@ theme = "vzero"
     enable = true
     text = """
          <p class='hidden-sm hidden-xs'>Always Open.
-            <a href='mailto:jgoldfar@gmail.com' data-animate-hover='pulse'><i class='fas fa-envelope'></i> jgoldfar (at) gmail (dot) com</a>
+            <a href='mailto:jgoldfar@gmail.com' data-animate-hover='pulse'><i class='fas fa-envelope'></i> jgoldfar@gmail.com</a>
          </p>
          <p class='hidden-md hidden-lg'>
             <a href='tel:+1-321-750-5322' data-animate-hover='pulse'><i class='fas fa-phone'></i> +1 (321) 750-5322</a>
-            <a href='mailto:jgoldfar@gmail.com' data-animate-hover='pulse'><i class='fas fa-envelope'></i> jgoldfar (at) gmail (dot) com</a>
+            <a href='mailto:jgoldfar@gmail.com' data-animate-hover='pulse'><i class='fas fa-envelope'></i> jgoldfar@gmail.com</a>
          </p>"""
 
 # Homepage sections; their items live in data/<section>/.
@@ -182,7 +182,7 @@ theme = "vzero"
 
 # Menu links
 [[menu.main]]
-    name = "Services"
+    name = "Working with Me"
     weight = 1
     url  = "/about/services"
 
@@ -197,6 +197,6 @@ theme = "vzero"
 #     url  = "/projects/"
 
 [[menu.main]]
-    name = "About"
+    name = "About & Contact"
     weight = 1
     url = "/contact"

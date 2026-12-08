@@ -125,8 +125,9 @@ endif # Switch on existence of extension
 endif # Switch on definition of FileName
 .PHONY: new
 
-# Sizes for icon file
-icoSizes:=16 32 48 128 256
+# Sizes for icon file. Browsers use 16-48px from favicon.ico; larger icons
+# come from apple-touch-icon.png, so omitting them keeps the .ico small.
+icoSizes:=16 32 48
 static/img/favicon.ico: static/img/favicon-master.svg
 	$(foreach _icoSize,$(icoSizes),inkscape -w $(_icoSize) -h $(_icoSize) -o static/img/favicon-$(_icoSize).png $<;)
 	convert $(addsuffix .png,$(addprefix static/img/favicon-,$(icoSizes))) $@
@@ -135,7 +136,7 @@ static/img/favicon.ico: static/img/favicon-master.svg
 .SECONDARY: static/img/favicon.ico
 
 static/img/apple-touch-icon.png: static/img/favicon-master.svg
-	inkscape -w 256 -h 256 -o $@ $<
+	inkscape -w 180 -h 180 -o $@ $<
 .SECONDARY: static/img/apple-touch-icon.png
 
 static/img/sharing-default.png: static/img/linkedin-featured.svg

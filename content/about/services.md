@@ -1,11 +1,12 @@
 ---
-title: "Contract Services: Working with Me"
-description: "Contract services from Jonathan Goldfarb: collaborative discovery, design and implementation, and training, workshops, and consulting engagements."
+title: "Working with Me: Full-Time and Contract"
+description: "Jonathan Goldfarb is open to full-time roles and contract engagements: collaborative discovery, design and implementation, and training, workshops, and consulting."
 draft: false
 layout: "single"
 ---
 
-I offer professional services in all areas of digital transformation, focusing on teams tasked with delivering effectively on business challenges.
+I am available for full-time roles and for contract engagements.
+Either way, I focus on helping teams deliver effectively on business challenges; as a contractor, I offer professional services in the following areas.
 
 1) [Collaborative Discovery]({{< relref "/about/collaboration.md" >}}). By assessing the goals and the space, developing an understanding of your mission and values, and aligning with your existing strategy, we identify actionable options for pushing your goals forward.
 
@@ -26,4 +27,4 @@ I offer professional services in all areas of digital transformation, focusing o
 
 If you have an ambitious goal, from a small-scale initiative to a complex product iteration, I want to hear from you.
 I will partner with you to bring your vision to reality.
-Contact me directly at [jgoldfar@gmail.com](mailto:jgoldfar@gmail.com) or [321 750 5322](tel:+1-321-750-5322) today!
+Contact me directly at [jgoldfar@gmail.com](mailto:jgoldfar@gmail.com) or [(321) 750-5322](tel:+1-321-750-5322) today!
