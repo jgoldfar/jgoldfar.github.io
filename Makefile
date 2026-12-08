@@ -36,9 +36,12 @@ help: ## Display this help section
 SHELL:=/bin/bash
 UNAME:=$(shell uname -s)
 HUGO:=bin/hugo
-HUGO_VERSION:=0.162.1
+# After changing HUGO_VERSION, run `make clean` locally: bin/hugo is not
+# rebuilt just because this number changed. (CI always starts fresh.)
+HUGO_VERSION:=0.171.2
 
-# Set path to Extended version of Hugo
+# Since v0.170 there is a single Hugo edition (the separate "extended" build
+# is gone), so both branches below install the standard one.
 ifeq (${UNAME},Darwin)
 $(HUGO):
 	GOBIN=${LOCAL_BASE_PATH}/bin go install github.com/gohugoio/hugo@v$(HUGO_VERSION)
@@ -48,7 +51,7 @@ ifeq (${UNAME},Linux)
 # Used by both CI systems (GitHub Actions, Bitbucket Pipelines).
 # https://gohugo.io/installation/linux/#prebuilt-binaries
 HUGO_RELEASE_URL:=https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}
-HUGO_TARBALL:=hugo_extended_${HUGO_VERSION}_Linux-64bit.tar.gz
+HUGO_TARBALL:=hugo_${HUGO_VERSION}_linux-amd64.tar.gz
 HUGO_CHECKSUMS:=hugo_${HUGO_VERSION}_checksums.txt
 
 # Verify the tarball against the release's published SHA-256 checksums before
