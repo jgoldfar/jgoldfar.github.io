@@ -92,6 +92,17 @@ theme = "vzero"
 [params.features]
     enable = true
 
+# Shown only when enabled AND data/testimonials/ has at least one file, e.g.
+# data/testimonials/1.yaml:
+#   text: "Quote, Markdown allowed."
+#   name: "Full Name"
+#   position: "Title, Organization"
+#   avatar: "img/testimonials/name.jpg"   # file under static/
+[params.testimonials]
+    enable = false
+    title = "Testimonials"
+    # subtitle = "One sentence introducing the quotes; Markdown allowed."
+
 # Enable and disable widgets for the right sidebar
 [params.widgets]
     categories = false
