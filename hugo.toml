@@ -64,7 +64,13 @@ theme = "vzero"
 
     logo = "img/logo.png"
     logo_small = "img/logo-small.png"
-    address = """<p class='text-uppercase'><strong>Jonathan Goldfarb</strong></p>"""
+    # Shown in two places: the contact page's side box (heading overridden to
+    # "Availability" in i18n/en.yaml) and the footer's "Contact" column, which
+    # also holds the "Go to contact page" button. Removing this hides both.
+    address = """<p><strong>Open to full-time and contract roles.</strong></p>
+        <p><a href='mailto:jgoldfar@gmail.com'>jgoldfar@gmail.com</a>
+        <br /><a href='tel:+1-321-750-5322'>(321) 750-5322</a>
+        <br /><a href='https://www.linkedin.com/in/jonathan-goldfarb/'>LinkedIn</a></p>"""
 
     # Style options: default (light-blue), blue, green, marsala, pink, red, turquoise, violet
     style = "default"

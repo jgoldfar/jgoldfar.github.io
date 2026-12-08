@@ -1,0 +1,7 @@
+# Site-level overrides of themes/vzero/i18n/en.yaml. Hugo uses these entries
+# in place of the theme's; every other label still comes from the theme.
+
+# Heading of the contact page's side box, which shows params.address in
+# hugo.toml. It holds availability and contact details, not a postal address.
+- id: contactAddrTitle
+  translation: "Availability"
