@@ -32,8 +32,11 @@ theme = "vzero"
 [CarouselCustomers]
     items = 4
 
+# Raw HTML in Markdown is stripped. Content needing HTML must go through a
+# shortcode using {{< >}} delimiters (e.g. layouts/shortcodes/rawhtml.html),
+# whose output bypasses the Markdown renderer.
 [markup.goldmark.renderer]
-    unsafe = true
+    unsafe = false
 
 # https://github.com/luizdepra/hugo-coder/wiki/Configurations
 [params]
@@ -61,12 +64,6 @@ theme = "vzero"
     # Whatever you do, crush the despicable [superstition], and love those who love you.
     about_us = "<p>Quoi que vous fassiez, écrasez l'infâme, et aimez qui vous aime. - Voltaire</p><p>Always open to challenging new problems.</p>"
     copyright = "Copyright © 2018–present, Jonathan Goldfarb; all rights reserved."
-    enableGoogleMaps = false
-    googleMapsApiKey = "AIzaSyCFhtWLJcE30xOAjcbSFi-0fnoVmQZPb1Y"
-
-    latitude = "-12.043333"
-    longitude = "-77.028333"
-    direction = "Desaperacidos"
 
     logo = "img/logo.png"
     logo_small = "img/logo-small.png"

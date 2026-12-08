@@ -45,16 +45,29 @@ $(HUGO):
 .PRECIOUS: ${HUGO}
 endif
 ifeq (${UNAME},Linux)
-HUGO_DOWNLOAD_PATH:=https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}/hugo_extended_${HUGO_VERSION}_Linux-64bit.tar.gz
+# Used by both CI systems (GitHub Actions, Bitbucket Pipelines).
+# https://gohugo.io/installation/linux/#prebuilt-binaries
+HUGO_RELEASE_URL:=https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}
+HUGO_TARBALL:=hugo_extended_${HUGO_VERSION}_Linux-64bit.tar.gz
+HUGO_CHECKSUMS:=hugo_${HUGO_VERSION}_checksums.txt
 
-# https://gohugo.io/getting-started/installing
-${HUGO}.tar.gz:
+# Verify the tarball against the release's published SHA-256 checksums before
+# anything is extracted, so a corrupted or tampered download fails the build
+# instead of producing the deployed site. grep selects exactly our tarball's
+# line; if it is absent, sha256sum gets no input and fails, too.
+# The tarball is removed on mismatch so a re-run downloads it again.
+bin/${HUGO_TARBALL}:
 	mkdir -p $(dir $@)
-	curl -L ${HUGO_DOWNLOAD_PATH} -o $@
-.PRECIOUS: ${HUGO}.tar.gz
-$(HUGO):
-	${MAKE} ${HUGO}.tar.gz ;				\
-	cd bin && tar xvzf hugo.tar.gz ;
+	curl -fsSL ${HUGO_RELEASE_URL}/${HUGO_TARBALL} -o $@
+	curl -fsSL ${HUGO_RELEASE_URL}/${HUGO_CHECKSUMS} -o bin/${HUGO_CHECKSUMS}
+	cd bin && grep ' ${HUGO_TARBALL}$$' ${HUGO_CHECKSUMS} | sha256sum --check - \
+		|| { $(RM) ${HUGO_TARBALL}; exit 1; }
+.PRECIOUS: bin/${HUGO_TARBALL}
+
+# Order-only prerequisite: tar preserves the binary's (older) mtime, which
+# would otherwise make bin/hugo look out of date on every run.
+$(HUGO): | bin/${HUGO_TARBALL}
+	cd bin && tar xzf ${HUGO_TARBALL}
 .PRECIOUS: ${HUGO}
 endif
 
@@ -246,7 +259,7 @@ deploy-git: init-git generate-git push-git clean-git ## Run full deployment to G
 
 clean: ${CLEAN_TARGETS} ## Cleanup generated files
 	$(RM) -r ${GitRepoName} public
-	$(RM) ${HUGO} bin/LICENSE bin/README.md
+	$(RM) ${HUGO} bin/LICENSE bin/README.md bin/hugo_*.tar.gz bin/hugo_*_checksums.txt
 .PHONY: clean
 
 
