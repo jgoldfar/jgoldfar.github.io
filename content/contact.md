@@ -11,6 +11,6 @@ layout: "single"
 
 - Working professionally in domains including Commerce, Defense, Finance, and Medical Data industries in roles from engineering to product management, I have discovered a passion for delivering value to the stakeholders and clients I work with. I enjoy mediating requirements from stakeholders and principals, balancing constraints and resources with quality through metrics, and building for delightful outcomes. See [LinkedIn](https://www.linkedin.com/in/jonathan-goldfarb/) or [a somewhat recent resume (PDF)](/res.pdf).
 
-- I offer [services](/about/services) for non-profits and businesses; in addition to clients I work with on a repeat basis, I have delivered value at all stages of organizational initiatives as a freelancer and contractor, from solution discovery to system implementation, operations, and management.
+- I offer [services]({{< relref "/about/services.md" >}}) for non-profits and businesses; in addition to clients I work with on a repeat basis, I have delivered value at all stages of organizational initiatives as a freelancer and contractor, from solution discovery to system implementation, operations, and management.
 
 Building relationships is an essential part of my work - I welcome communication via the form below, or even better, by [email at jgoldfar@gmail.com](mailto:jgoldfar@gmail.com), or by [phone at (321) 750-5322](tel:+1-321-750-5322).

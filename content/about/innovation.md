@@ -13,4 +13,4 @@ I engage with organizations and teams to coordinate open sharing of relevant inf
 
 If you are reading this, you may be curious about what I can do for you or your team; I am always looking for challenging problems and people to discuss them with.
 [Find out more about my services]({{<relref "services.md" >}}).
-If you have a project you need pushed to completion, or an initiative you are planning, [let's connect!](/contact)
+If you have a project you need pushed to completion, or an initiative you are planning, [let's connect!]({{< relref "/contact.md" >}})

@@ -6,6 +6,16 @@ title = "Jonathan Goldfarb"
 metaDataFormat = "yaml"
 enableGitInfo = false
 
+# No content uses tags or categories, so don't generate empty /tags/ and
+# /categories/ pages and feeds. Hugo defines both taxonomies by default, so
+# they must be disabled here; remove these kinds to bring them back.
+disableKinds = ["taxonomy", "term"]
+
+# Broken {{< ref >}}/{{< relref >}} links fail the build (this is Hugo's
+# default; stated explicitly because CI relies on it). Prefer relref over
+# hard-coded paths for internal links in content/.
+refLinksErrorLevel = "ERROR"
+
 # Enable comments by entering your Disqus shortname
 # disqusShortname = "jgoldfar-blog"
 
@@ -106,11 +116,6 @@ theme = "vzero"
 
 [permalinks]
     blog = "/blog/:year/:month/:day/:contentbasename/"
-
-# Setup taxonomies
-[taxonomies]
-	category = "categories"
-    tags = "tags"
 
 # Enable or disable top bar with social icons
 # Share Your Requirements.

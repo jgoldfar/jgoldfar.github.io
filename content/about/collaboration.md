@@ -12,4 +12,4 @@ For many projects, technology is actually a small but critical component in the 
 By engaging with the challenges faced by your people, I develop a detailed understanding of the opportunities for optimization and transformation to create sustainable, impactful growth.
 
 If you are in the market for an IT professional, or even just curious about the solution to a specific technical problem, I would love to sit down and chat.
-We can discuss your overall IT strategy, or assess a specific component to identify areas of improvement or troubleshoot an issue. [Learn more about my services](/about/services) and [reach out today!](/contact)
+We can discuss your overall IT strategy, or assess a specific component to identify areas of improvement or troubleshoot an issue. [Learn more about my services]({{< relref "/about/services.md" >}}) and [reach out today!]({{< relref "/contact.md" >}})
