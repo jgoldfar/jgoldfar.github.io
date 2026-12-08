@@ -2,3 +2,4 @@ bin
 deps/bib2json.py
 data/*/*.json
 public
+.DS_Store
