@@ -1,0 +1,24 @@
+# htmltest settings for hard dependencies: external stylesheets, scripts,
+# fonts, and images that the pages load. If one breaks, the site breaks, so
+# `make check-dependencies` (weekly CI run) fails on any error.
+# Ordinary links are covered by deps/htmltest.yml.
+# Options: https://github.com/wjdp/htmltest#wrench-configuration
+DirectoryPath: public
+CheckDoctype: false      # see deps/htmltest.yml
+
+# Only <link>, <script>, and <img>: <a> links are not loaded by the page,
+# and og:/twitter: <meta> URLs point at the live site itself.
+CheckAnchors: false
+CheckMeta: false
+
+# Internal references are checked on every build by `make check-links`.
+CheckInternal: false
+
+IgnoreAltEmpty: true     # see deps/htmltest.yml
+StripQueryString: false  # see deps/htmltest.yml
+
+IgnoreURLs:
+  - "^https://jgoldfar\\.github\\.io/"   # see deps/htmltest.yml
+
+OutputDir: bin/htmltest-dependencies-cache
+CacheExpires: "1h"

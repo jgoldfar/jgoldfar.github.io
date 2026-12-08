@@ -1,0 +1,35 @@
+# htmltest settings for the built site in public/. Used by two Makefile
+# targets (run them after `make generate-min`):
+#   make check-links             internal links/images/scripts only (--skip-external);
+#                                every CI build; failures fail the build.
+#   make report-external-links   also checks external links, but broken ones are
+#                                warnings (IgnoreExternalBrokenLinks); weekly CI run.
+# External resources the pages *load* are checked strictly by
+# deps/htmltest-dependencies.yml instead.
+# Options: https://github.com/wjdp/htmltest#wrench-configuration
+DirectoryPath: public
+
+# The static/google*.html search-console verification stub has no doctype.
+CheckDoctype: false
+
+# alt="" is correct for decorative images (the homepage carousel); a missing
+# alt attribute is still an error.
+IgnoreAltEmpty: true
+
+IgnoreExternalBrokenLinks: true
+
+# Query strings matter for some URLs (e.g. Google Fonts' ?family=).
+StripQueryString: false
+
+IgnoreURLs:
+  # The site's own absolute URLs (og:url, RSS link) point at the live site,
+  # where pages added on this branch don't exist yet.
+  - "^https://jgoldfar\\.github\\.io/"
+  # LinkedIn answers automated requests with status 999 or 429, so these
+  # links can't be checked; every report would warn about them.
+  - "^https://www\\.linkedin\\.com/"
+
+# Cache and log under bin/ (gitignored); results expire quickly so the weekly
+# report is never served from a stale local cache.
+OutputDir: bin/htmltest-cache
+CacheExpires: "1h"

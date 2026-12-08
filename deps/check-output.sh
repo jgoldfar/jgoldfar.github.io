@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Deterministic checks on the built site, run by `make check-output` (part of
+# `make check`) after `make generate-min`. Each check guards against a
+# regression fixed in the December 2026 review; all failures are listed
+# before exiting non-zero.
+#
+# Usage: deps/check-output.sh [site-dir]   (default: public)
+set -u
+
+dir=${1:-public}
+failed=0
+fail() { echo "check-output: $*" >&2; failed=1; }
+
+if [ ! -d "$dir" ]; then
+	echo "check-output: '$dir' not found; run 'make generate-min' first" >&2
+	exit 2
+fi
+
+# Pages that are intentionally not generated (hugo.toml disableKinds,
+# content/about/_index.md build options, removed Terms of Service).
+for path in about/index.html tags categories about/terms-of-service; do
+	[ -e "$dir/$path" ] && fail "$dir/$path should not be generated"
+done
+
+# Files that must never be published from static/ (editor/OS files,
+# image sources, repo docs).
+while IFS= read -r f; do
+	fail "unwanted file published: $f"
+done < <(find "$dir" \( -name '.DS_Store' -o -name '.gitignore' -o -name '*.xcf' -o -name '*.md' \) -print)
+
+# Every real page has a non-empty <title> and meta description. Skipped:
+# the search-console verification stub and Hugo alias/redirect pages.
+while IFS= read -r f; do
+	grep -qiE '<meta http-equiv="?refresh' "$f" && continue
+	grep -qE '<title>[^<[:space:]][^<]*</title>' "$f" ||
+		fail "missing or empty <title>: $f"
+	grep -qE '<meta name="?description"? content="?[^" >]' "$f" ||
+		fail "missing or empty meta description: $f"
+done < <(find "$dir" -name '*.html' ! -name 'google*.html' -print)
+
+# Strings that must never be published.
+while IFS= read -r f; do
+	fail "outdated phone number (895-4184) in $f"
+done < <(grep -rlF '895-4184' "$dir")
+while IFS= read -r f; do
+	fail "possible Google API key in $f"
+done < <(grep -rlE 'AIza[0-9A-Za-z_-]{35}' "$dir")
+# Go's template escaping replaces URLs it considers unsafe (e.g. tel: links
+# rendered by Hugo's embedded link hook) with "#ZgotmplZ".
+while IFS= read -r f; do
+	fail "URL replaced by template escaping (#ZgotmplZ) in $f"
+done < <(grep -rlF 'ZgotmplZ' "$dir")
+
+if [ "$failed" -eq 0 ]; then
+	echo "check-output: OK"
+fi
+exit "$failed"
