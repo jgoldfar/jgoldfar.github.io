@@ -3,8 +3,18 @@ image: debian:trixie-20260518-slim@sha256:b6e2a152f22a40ff69d92cb397223c906017e1
 pipelines:
   default:
     - step:
+        name: Verify and build fallback site
         script:
           # https://packages.debian.org/search?suite=bookworm&keywords=...
           - apt-get -qq update && apt-get -qq -y install shellcheck build-essential curl inkscape git
           - make hugo-env
+          # Check SVG sources still rasterize; print template/path diagnostics.
           - make generate-debug
+          # Fallback deployable build, using the same target as GitHub Actions.
+          # Start from an empty public/: Hugo never removes stale files.
+          - rm -rf public
+          - make generate-min
+        # Download public/ from the pipeline run to host the site elsewhere
+        # if GitHub Pages is unavailable.
+        artifacts:
+          - public/**

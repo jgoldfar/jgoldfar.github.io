@@ -14,7 +14,7 @@ make img-deps
 ```
 
 For the most part, the build is "vanilla" Hugo, so a standard Hugo integration works without modification for this content.
-The theme is a vendored and customized version of the [universal theme](//github.com/devcows/hugo-universal-theme), with all due credit to the creator.
+The theme, `themes/vzero`, is a vendored and customized version of the [universal theme](//github.com/devcows/hugo-universal-theme), with all due credit to the creator.
 Support their work!
 
 As documented in the CI file [`bitbucket-pipelines.yml`](./bitbucket-pipelines.yml) or the [`.github`](./.github) workflow, it is enough to run `hugo --minify`, equivalent to `make generate-min`, to generate the static pages.

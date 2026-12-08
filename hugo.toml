@@ -3,7 +3,6 @@ locale = "en-US"
 # Site language. Available translations in the theme's `/i18n` directory.
 defaultContentLanguage = "en"
 title = "Jonathan Goldfarb"
-metaDataFormat = "yaml"
 enableGitInfo = false
 
 # No content uses tags or categories, so don't generate empty /tags/ and
@@ -16,14 +15,8 @@ disableKinds = ["taxonomy", "term"]
 # hard-coded paths for internal links in content/.
 refLinksErrorLevel = "ERROR"
 
-# Enable comments by entering your Disqus shortname
-# disqusShortname = "jgoldfar-blog"
-
-
 theme = "vzero"
 
-# https://gohugo.io/templates/internal/
-# Enable Google Analytics by entering your tracking code
 # GAv3 - UA-33721305-2
 # https://analytics.google.com/analytics/web/?utm_source=marketingplatform.google.com&utm_medium=et&utm_campaign=marketingplatform.google.com%2Fabout%2Fanalytics%2F#/a33721305p274388243/admin/streams/table/
 # Property named jgoldfar - Marketing Pages - GA4 (274388243)
@@ -48,27 +41,16 @@ theme = "vzero"
 [markup.goldmark.renderer]
     unsafe = false
 
-# https://github.com/luizdepra/hugo-coder/wiki/Configurations
+# Only parameters read by themes/vzero are set here.
 [params]
-    # viewMorePostLink = "/blog/"
     author = "Jonathan Goldfarb, Ph.D."
-    info = "Intention, Collaboration, Innovation"
     defaultDescription = "Jonathan Goldfarb, Online."
-    keywords = "blog,personal,technology"
-    avatarurl = "https://raw.githubusercontent.com/jgoldfar/jgoldfar.github.io/master/img/max.jpg"
-    gravatarurl = "jgoldfar@gmail.com"
     # mainSections = ["blog"]
 
     # twitter_site = "jgoldfar" # the Twitter handle of your site (without the '@')
     default_sharing_image = "img/sharing-default.png"
 
-    footercontent = "Amor Fati"
-
     date_format = "January 2, 2006"
-
-    hideCredits = true
-    hideCopyright = false
-    since = 2018
 
     # https://en.wikiquote.org/wiki/Voltaire
     # Whatever you do, crush the despicable [superstition], and love those who love you.
@@ -80,39 +62,12 @@ theme = "vzero"
     address = """<p class='text-uppercase'><strong>Jonathan Goldfarb</strong>
         <br />Bend, OR</p>"""
 
-    # Style options: default (light-blue), blue, green, marsala, pink, red, turquoise, violet
+    # Style options: default (light-blue), blue, green, marsala, pink, red, turquoise, violet
     style = "default"
 
-    # Git Commit in Footer, uncomment the line below to enable it.
-    commit = "https://github.com/jgoldfar/jgoldfar.github.io/commit/"
-    # commit = "https://bitbucket.org/jgoldfar/personal-site-git/commits"
-
-    # Since this template is static, the contact form uses www.formspree.io as a
-    # proxy. The form makes a POST request to their servers to send the actual
-    # email. Visitors can send up to a 50 emails each month for free.
-    #
-    # What you need to do for the setup?
-    #
-    # - register your account to https://formspree.io/register
-    # - login and create new form
-    # - set your form's endpoint url under 'formspree_action' below
-    # - upload the generated site to your server
-    # - test a dummy email yourself
-    # - you're done. Happy mailing!
-    #
-    # Enable the contact form by entering your Formspree.io endpoint url
+    # The contact form POSTs directly to Formspree, which emails submissions.
     formspree_action = "https://formspree.io/f/mjvpnqkl"
     contact_form_ajax = false
-
-    rtl = false
-
-    math = false
-
-	# Custom CSS
-    custom_css = []
-
-	# Custom JS
-    custom_js = []
 
 [permalinks]
     blog = "/blog/:year/:month/:day/:contentbasename/"
@@ -130,25 +85,12 @@ theme = "vzero"
             <a href='mailto:jgoldfar@gmail.com' data-animate-hover='pulse'><i class='fas fa-envelope'></i> jgoldfar (at) gmail (dot) com</a>
          </p>"""
 
+# Homepage sections; their items live in data/<section>/.
 [params.carousel]
     enable = true
-    # All carousel items are defined in their own files. You can find example items
-    # at 'exampleSite/data/carousel'.
-    # For more informtion take a look at the README.
 
 [params.features]
     enable = true
-    # All features are defined in their own files. You can find example items
-    # at 'exampleSite/data/features'.
-    # For more informtion take a look at the README.
-
-[params.testimonials]
-    enable = false
-    # All testimonials are defined in their own files. You can find example items
-    # at 'exampleSite/data/testimonials'.
-    # For more informtion take a look at the README.
-    title = "Testimonials"
-    subtitle = "We have worked with many clients and we always like to hear they come out from the cooperation happy and satisfied. Have a look what our clients said about us."
 
 # Enable and disable widgets for the right sidebar
 [params.widgets]
@@ -158,9 +100,6 @@ theme = "vzero"
 
 [params.clients]
     enable = true
-    # All clients are defined in their own files. You can find example items
-    # at 'exampleSite/data/clients'.
-    # For more information take a look at the README.
     title = "Clients"
     # subtitle = "I am client focused "
 
@@ -222,30 +161,6 @@ theme = "vzero"
 #     rel = "alternate"
 #     type = "application/rss+xml"
 
-# [[params.social]]
-    # name = "ResearchGate"
-    # icon = "fab fa-researchgate fa-2x"
-    # weight = 5
-    # url = "https://www.researchgate.net/profile/Jonathan_Goldfarb"
-
-# [[params.social]]
-    # name = "Google Scholar"
-    # icon = "fab fa-... fa-2x"
-    # weight = 5
-    # url = "https://..."
-
-# [[params.social]]
-#     name = "Physical (By Appointment, Send Email!)"
-#     icon = "fas fa-map-marker-alt fa-2x"
-#     weight = 5
-#     url = "https://goo.gl/maps/RQbuqrKWfhPenAX27"
-
-# [[params.social]]
-    # name = "Docker Hub"
-    # icon = "fab fa-docker"
-    # weight = 5
-	# url = "https://hub.docker.com/u/jgoldfar/"
-
 # Menu links
 [[menu.main]]
     name = "Services"
@@ -257,7 +172,7 @@ theme = "vzero"
 #     weight = 1
 #     url  = "/blog"
 
-# # [[menu.main]]
+# [[menu.main]]
 #     name = "Projects"
 #     weight = 2
 #     url  = "/projects/"
