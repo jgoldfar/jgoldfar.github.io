@@ -6,7 +6,8 @@ pipelines:
         name: Verify and build fallback site
         script:
           # https://packages.debian.org/search?suite=bookworm&keywords=...
-          - apt-get -qq update && apt-get -qq -y install shellcheck build-essential curl inkscape git
+          # imagemagick: convert/identify, used by img-deps to rebuild favicon.ico.
+          - apt-get -qq update && apt-get -qq -y install build-essential curl inkscape imagemagick git
           - make hugo-env
           # Check SVG sources still rasterize; print template/path diagnostics.
           - make generate-debug

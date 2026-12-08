@@ -32,7 +32,3 @@ To generate a new page (in particular, to automatically set the date) run
 For example, to make a new blog post with the title `230203ImplicitFunctionTheoremApplications`, run
 
     make new FileName=posts/230203ImplicitFunctionTheoremApplications
-
-## References
-
-- [Raw HTML From](https://anaulin.org/blog/hugo-raw-html-shortcode/)

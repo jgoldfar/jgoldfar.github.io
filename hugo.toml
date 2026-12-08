@@ -24,6 +24,13 @@ theme = "vzero"
   [services.googleAnalytics]
     ID = "G-WPL5NCVTN1"
 
+# Built into the page's analytics snippet at build time; each visitor's
+# browser then skips the tracking call if it sends Do Not Track. Keep in
+# sync with content/about/privacy.md.
+[privacy]
+  [privacy.googleAnalytics]
+    respectDoNotTrack = true
+
 [markup.highlight]
     style = "emacs"
     guessSyntax = true
@@ -32,12 +39,9 @@ theme = "vzero"
 [pagination]
     pagerSize = 4
 
-[CarouselCustomers]
-    items = 4
-
 # Raw HTML in Markdown is stripped. Content needing HTML must go through a
-# shortcode using {{< >}} delimiters (e.g. layouts/shortcodes/rawhtml.html),
-# whose output bypasses the Markdown renderer.
+# shortcode called with {{< >}} delimiters, whose output bypasses the
+# Markdown renderer.
 [markup.goldmark.renderer]
     unsafe = false
 
@@ -113,6 +117,10 @@ theme = "vzero"
     enable = true
     title = "Clients"
     # subtitle = "I am client focused "
+
+# Client logo carousel: logos per slide (theme default 6).
+[params.CarouselCustomers]
+    items = 4
 
 # [params.recent_posts]
 #     enable = false
