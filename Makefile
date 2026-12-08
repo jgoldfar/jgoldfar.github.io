@@ -78,28 +78,14 @@ hugo-env: $(HUGO)
 	$(HUGO) env
 
 ### CV/Resume
-CVDownloadPath:=https://dl.bintray.com/jgoldfar/ResumePublic/
+# The resume linked from the site is static/res.pdf, updated by hand; there is
+# no automated download (the old Bintray source shut down in 2021).
+#
+# Unused, kept for possible reuse: convert CV .bib files placed by hand in
+# $(CVPath) into data/cv/*.json. Nothing in content/ or the theme reads
+# data/cv today.
 CVPath:=static/cv
-
 CVBibFiles:=cont-talks.bib inv-talks.bib posters.bib pubs.bib
-CVFiles:=cv-default.pdf res-default.pdf $(CVBibFiles)
-
-# Accumulator for cv-deps
-CV_DEP_TARGETS:=
-
-# Define template for downloading a single cv file using curl
-define CVPULL_template
-$$(CVPath)/$(1):
-	mkdir -p $$(CVPath)
-	curl -L "$$(CVDownloadPath)/$(1)" -o $$@
-CV_DEP_TARGETS+=$$(CVPath)/$(1)
-endef
-
-# Evaluate the template above for each file in CVFiles
-$(foreach file,$(CVFiles),$(eval $(call CVPULL_template,$(file))))
-
-cv-deps: ${CV_DEP_TARGETS} ## Pull in CV files. There must be a better way!
-.PHONY: cv-deps
 
 # Download bibtex 2 bibjson converter from github repo
 deps/bib2json.py:
@@ -115,11 +101,6 @@ data/cv/%.json: $(CVPath)/%.bib deps/bib2json.py
 
 cv-bibjson-datafiles: $(addprefix data/cv/,$(CVBibFiles:.bib=.json)) ## Generate JSON files from CV bibliography
 .PHONY: cv-bibjson-datafiles
-
-clean-cv-deps:
-	$(RM) -r $(CVPath)
-.phony: clean-cv-deps
-CLEAN_TARGETS+=cv-deps
 
 ## Hugo Generation
 HUGOFILE:=hugo.toml
@@ -171,40 +152,19 @@ sharing-default.png								\
 apple-touch-icon.png							\
 favicon.ico
 
-static/img/banners/%.png: static/img/banners/%.svg
-	inkscape -w 890 -h 890 -o $@ $<
-# https://www.google.com/search?q=opengraph+image+size&client=safari&rls=en&ei=SguCYIawEc7V-gS7gZvQDg&oq=opengraph+image+size&gs_lcp=Cgdnd3Mtd2l6EAMyBAgAEAoyBAgAEAoyBAgAEAoyBAgAEAoyBAgAEAoyBAgAEAoyBAgAEAoyBggAEAoQHjIGCAAQBRAeOgcIABBHELADOgUIIRCrAjoHCCEQChCrAjoFCAAQzQJQ2DFY77sBYN-9AWgKcAJ4AIABvAGIAacSkgEEMjcuMpgBAKABAaoBB2d3cy13aXrIAQjAAQE&sclient=gws-wiz&ved=0ahUKEwiG_ZiGhZPwAhXOqp4KHbvABuoQ4dUDCA4&uact=5
-# https://neilpatel.com/blog/open-graph-meta-tags/
-
-# List of images to create under static/img/banners
-IMG_BANNERS:=									\
-undraw_Project_completed_re_pqqq.png			\
-undraw_Source_code_re_wd9m.png					\
-undraw_design_components_9vy6.png				\
-undraw_visual_data_re_mxxo.png					\
-undraw_stars_re_6je7.png						\
-undraw_Walk_in_the_city_re_039v.png				\
-undraw_Map_dark_re_36sy.png						\
-undraw_things_to_say_re_jpcg.png				\
-undraw_Code_typing_re_p8b9.png					\
-undraw_Developer_activity_re_39tg.png			\
-undraw_solution_mindset_re_57bf.png				\
-undraw_startup_life_2du2.png					\
-undraw_things_to_say_re_jpcg.png
-
-# List of images to create under static/img/clients
+# Client logos rasterized from their SVG sources. These are ordinary file
+# targets (not .PHONY), so they are only regenerated when the SVG changes.
 IMG_CLIENTS:=nike.png curi.png
 static/img/clients/nike.png: static/img/clients/nike.svg
 	inkscape -w 420 -h 150 -o $@ $<
-.PHONY: static/img/clients/nike.png
 
 static/img/clients/curi.png: static/img/clients/curi.svg
 	inkscape -w 300 -h 108 -o $@ $<
-.PHONY: static/img/clients/curi.png
 
-
-## Generate banner images, which have to be PNG...
-img-deps: $(addprefix static/img/banners/,${IMG_BANNERS}) $(addprefix static/img/,${IMG_CONVERT}) $(addprefix static/img/clients/,${IMG_CLIENTS}) ## Generate images for site
+# The generated PNGs are committed, so a plain Hugo build (e.g. GitHub
+# Actions' generate-min) does not need Inkscape; Bitbucket's generate-debug
+# runs this to check the sources still rasterize.
+img-deps: $(addprefix static/img/,${IMG_CONVERT}) $(addprefix static/img/clients/,${IMG_CLIENTS}) ## Regenerate rasterized images from SVG sources (needs inkscape, imagemagick)
 .PHONY: img-deps
 
 ### Generate site
@@ -218,63 +178,21 @@ generate-debug: $(HUGO) $(HUGOFILE) img-deps ## Generate website in debug mode
 		--printPathWarnings
 .PHONY: generate-debug
 
-generate-min: $(HUGO) $(HUGOFILE)
+# The deployable build: both CI systems run this. --panicOnWarning turns
+# Hugo warnings (deprecations, broken refs) into build failures.
+generate-min: $(HUGO) $(HUGOFILE) ## Generate the deployable site into public/
 	$(HUGO)										\
 		--minify								\
 		--panicOnWarning
 .PHONY: generate-min
 
-# https://gohugo.io/hosting-and-deployment/hosting-on-github/
-### Below here not needed when pushing directly to Github
-GitRepoName:=jgoldfar.github.io
+# Deployment is handled by CI, not make: GitHub Actions publishes to GitHub
+# Pages (.github/workflows/gh-pages.yml); Bitbucket Pipelines is the fallback
+# build (bitbucket-pipelines.yml).
 
-# Note: CI environment variable is (or should be) only set on CI services.
-# This is when config should be set.
-init-git: ## Initialize git repository for Github Pages
-	@echo "WIP"
-	exit 1
-	$(RM) -r $(GitRepoName)
-ifdef CI
-	git -C ./$(GitRepoName) config user.email "ci@bitbucket.org" || echo "email set failed."
-	git -C ./$(GitRepoName) config user.name "Bitbucket CI" || echo "username set failed."
-endif
-.PHONY: init-git
-
-generate-git: $(HUGOFILE) $(HUGO) ## Generate hugo site into git repository
-	$(HUGO) --verbose --destination ${GitRepoName}
-.PHONY: generate-git
-
-push-git: ## Push generated changes to git repository
-	[[ -d "${GitRepoName}" ]] || ( echo "No changes generated." ; exit 1 )
-	git -C ./$(GitRepoName) add -A .
-	git -C ./$(GitRepoName) commit -m "Update with changes generated by commit $(shell )" || echo "Nothing to commit."
-	git -C ./$(GitRepoName) push || echo "No updates to content!"
-.PHONY: push-git
-
-clean-git:
-	$(RM) -r ${GitRepoName}
-
-deploy-git: init-git generate-git push-git clean-git ## Run full deployment to Github Pages
-.PHONY: deploy-git
-
-clean: ${CLEAN_TARGETS} ## Cleanup generated files
-	$(RM) -r ${GitRepoName} public
+# Removes build outputs and the downloaded Hugo. Hugo never deletes stale
+# files from public/, so run this before a build you intend to inspect.
+clean: ## Remove public/ and the downloaded Hugo binary
+	$(RM) -r public
 	$(RM) ${HUGO} bin/LICENSE bin/README.md bin/hugo_*.tar.gz bin/hugo_*_checksums.txt
 .PHONY: clean
-
-
-## Management commands for individual content pages
-send-python-flask-crud-application: content/blog/python-flask-crud-application.py
-	gist -d "Python Flask CRUD Application Boilerplate" -f app.py -R $<
-
-PYTHON_FLASK_CRUD_APPLICATION_GIST:=https://gist.github.com/jgoldfar/72e5f0cea17d4306a91edb48401a1039
-update-python-flask-crud-application: content/blog/python-flask-crud-application.py
-	gist -U ${PYTHON_FLASK_CRUD_APPLICATION_GIST} $<
-
-PYTHON_HASHTABLE_GIST:=https://gist.github.com/jgoldfar/56e758e460cd7e9c5ae60395e37cce15
-send-python-hashtable: content/blog/python-hashtable.py
-	gist -d "Python Hash Table" -f hashtable.py -R $<
-
-# TODO replace reference with {{<gist jgoldfar 56e758e460cd7e9c5ae60395e37cce15 >}}
-update-python-hashtable: content/blog/python-hashtable.py
-	gist -U ${PYTHON_HASHTABLE_GIST} $<
