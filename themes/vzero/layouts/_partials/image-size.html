@@ -1,14 +1,32 @@
 {{- /*
-  Returns the dimensions of a raster image under static/, for <img> width
-  and height attributes (they let the browser reserve space, so the page
-  doesn't jump as images load). Returns nothing for SVGs and for missing
-  files; size those with CSS instead.
+  Returns the size of an image under static/, for <img> width and height
+  attributes (they let the browser reserve space, so the page doesn't jump
+  as images load), or nothing if the file is missing.
 
-  Usage: {{ with partial "image-size.html" "img/logo.png" }}width="{{ .Width }}" height="{{ .Height }}"{{ end }}
+  Result: dict with
+    Width, Height – whole pixels. Raster: the file's pixel size. SVG: its
+                    viewBox, rounded (SVGs have no fixed pixel size).
+    Ratio         – exact Width/Height (for SVGs, from the unrounded
+                    viewBox); use it to compute a display size.
+
+  Usage: {{ with partial "image-size.html" "img/x.png" }}width="{{ .Width }}" height="{{ .Height }}"{{ end }}
 */ -}}
 {{- $local := path.Join "static" . -}}
 {{- $result := false -}}
-{{- if and (fileExists $local) (ne (path.Ext .) ".svg") -}}
-  {{- $result = imageConfig $local -}}
+{{- if fileExists $local -}}
+  {{- if eq (path.Ext .) ".svg" -}}
+    {{- $num := `([0-9.]+)` -}}
+    {{- with findRESubmatch (printf `viewBox="-?[0-9.]+[ ,]+-?[0-9.]+[ ,]+%s[ ,]+%s"` $num $num) (os.ReadFile $local) 1 -}}
+      {{- $w := float (index . 0 1) -}}
+      {{- $h := float (index . 0 2) -}}
+      {{- if and (gt $w 0.0) (gt $h 0.0) -}}
+        {{- $result = dict "Width" (int (math.Round $w)) "Height" (int (math.Round $h)) "Ratio" (div $w $h) -}}
+      {{- end -}}
+    {{- end -}}
+  {{- else -}}
+    {{- with imageConfig $local -}}
+      {{- $result = dict "Width" .Width "Height" .Height "Ratio" (div (float .Width) .Height) -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
 {{- return $result -}}

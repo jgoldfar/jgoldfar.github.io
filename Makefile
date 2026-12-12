@@ -155,45 +155,81 @@ endif # Switch on existence of extension
 endif # Switch on definition of FileName
 .PHONY: new
 
+### Images
+# Editable sources are deps/logo-pacifico.svg, deps/favicon-master.svg, and
+# deps/linkedin-featured.svg; their text is live <text> in Pacifico (font
+# file and licence: deps/Pacifico.zip) and Helvetica Neue (macOS system
+# font). SVGs don't embed fonts: Inkscape asks the system for each font by
+# name and, if it isn't installed, silently substitutes a default
+# sans-serif. So after editing a source, run `make outline-svgs` on a Mac
+# with both fonts installed: it converts the text to shapes ("outlines"),
+# and every image below is built from those outlined copies, which look the
+# same on any machine (including CI, which has neither font).
+#
+# The outlined copies are committed. They deliberately have no Make rule,
+# so `make -B img-deps` (Bitbucket) re-rasterizes them but never tries to
+# re-outline without the fonts.
+
+# Font families the sources use, and source -> outlined-copy pairs.
+OUTLINE_FONTS:=Pacifico,Helvetica Neue
+OUTLINE_SVGS:=													\
+deps/logo-pacifico.svg=static/img/logo.svg						\
+deps/favicon-master.svg=deps/favicon-master.outlined.svg		\
+deps/linkedin-featured.svg=deps/linkedin-featured.outlined.svg
+
+outline-svgs: ## Convert text in the deps/*.svg image sources to outlines (Mac with Inkscape, fontconfig, and the fonts installed)
+	@fonts="$(OUTLINE_FONTS)"; IFS=,; for font in $$fonts; do			\
+		fc-list -q "$$font" || {										\
+			echo "outline-svgs: font '$$font' is not installed; Inkscape would substitute another." >&2; \
+			echo "  Pacifico: open deps/Pacifico.zip and install Pacifico-Regular.ttf (Font Book)." >&2; \
+			exit 1; };												\
+	done
+	@# Output goes to a temporary file, renamed only if Inkscape exits
+	@# cleanly, so an interrupted run never leaves a half-written copy.
+	@# Inkscape has hung on exit after warning "More than 32 iteration while
+	@# updating document" (flowed text in a source; fix with Text > Unflow).
+	@for pair in $(OUTLINE_SVGS); do									\
+		src=$${pair%%=*}; dst=$${pair#*=}; tmp=$${dst%.svg}.tmp.svg;		\
+		echo "outlining $$src -> $$dst ...";							\
+		inkscape --export-text-to-path --export-plain-svg --export-filename="$$tmp" "$$src" \
+			&& mv "$$tmp" "$$dst" || { $(RM) "$$tmp"; exit 1; };		\
+	done
+	@$(MAKE) --no-print-directory check-img-sources
+	@echo "Now run 'make img-deps' and check the PNGs by eye before committing."
+.PHONY: outline-svgs
+
+# The SVGs images are rasterized from (and the published logo) must have no
+# live text left, or the output depends on which fonts the machine has.
+IMG_SOURCES:=static/img/logo.svg deps/favicon-master.outlined.svg deps/linkedin-featured.outlined.svg static/img/clients/nike.svg static/img/clients/curi.svg
+check-img-sources: ## Fail if an SVG that images are built from still contains live text
+	@for f in $(IMG_SOURCES); do										\
+		[ -f "$$f" ] || { echo "check-img-sources: $$f is missing (run 'make outline-svgs')" >&2; exit 1; }; \
+		! grep -q '<text' "$$f" || { echo "check-img-sources: $$f has live text (run 'make outline-svgs')" >&2; exit 1; }; \
+	done
+.PHONY: check-img-sources
+
 # Sizes for icon file. Browsers use 16-48px from favicon.ico; larger icons
 # come from apple-touch-icon.png, so omitting them keeps the .ico small.
 icoSizes:=16 32 48
-static/img/favicon.ico: static/img/favicon-master.svg
+static/img/favicon.ico: deps/favicon-master.outlined.svg
 	$(foreach _icoSize,$(icoSizes),inkscape -w $(_icoSize) -h $(_icoSize) -o static/img/favicon-$(_icoSize).png $<;)
 	convert $(addsuffix .png,$(addprefix static/img/favicon-,$(icoSizes))) $@
 	identify $@ || echo 'Failed to identify.'
 	$(RM) $(addsuffix .png,$(addprefix static/img/favicon-,$(icoSizes)))
 .SECONDARY: static/img/favicon.ico
 
-static/img/apple-touch-icon.png: static/img/favicon-master.svg
+static/img/apple-touch-icon.png: deps/favicon-master.outlined.svg
 	inkscape -w 180 -h 180 -o $@ $<
 .SECONDARY: static/img/apple-touch-icon.png
 
-static/img/sharing-default.png: static/img/linkedin-featured.svg
+static/img/sharing-default.png: deps/linkedin-featured.outlined.svg
 	inkscape -w 1200 -h 630 -o $@ $<
 
-# Header logo (params.logo), at 1x, 2x, and 3x pixel density. The theme
-# shows logo.png at its own pixel size (321x56 CSS px) and lists any
-# logo@2x.png / logo@3x.png next to it in `srcset`, so high-density screens
-# (2x: most laptops; 3x: many phones) download a sharp copy and others
-# don't pay for the larger files. Scale all three together: the @Nx files
-# must be exactly N times logo.png, or the logo displays at the wrong size.
-LOGO_W:=321
-LOGO_H:=56
-static/img/logo.png: static/img/logo-pacifico.svg
-	inkscape -w $(LOGO_W) -h $(LOGO_H) -o $@ $<
-
-static/img/logo@2x.png: static/img/logo-pacifico.svg
-	inkscape -w $$(( $(LOGO_W) * 2 )) -h $$(( $(LOGO_H) * 2 )) -o $@ $<
-
-static/img/logo@3x.png: static/img/logo-pacifico.svg
-	inkscape -w $$(( $(LOGO_W) * 3 )) -h $$(( $(LOGO_H) * 3 )) -o $@ $<
+# The header logo is static/img/logo.svg itself (made by outline-svgs):
+# an SVG is sharp at every screen density, so no PNG sizes are needed.
 
 # List of images to create under static/img
 IMG_CONVERT:=									\
-logo.png										\
-logo@2x.png										\
-logo@3x.png										\
 sharing-default.png								\
 apple-touch-icon.png							\
 favicon.ico
@@ -208,9 +244,11 @@ static/img/clients/curi.png: static/img/clients/curi.svg
 	inkscape -w 300 -h 108 -o $@ $<
 
 # The generated PNGs are committed, so a plain Hugo build (e.g. GitHub
-# Actions' generate-min) does not need Inkscape; Bitbucket's generate-debug
-# runs this to check the sources still rasterize.
-img-deps: $(addprefix static/img/,${IMG_CONVERT}) $(addprefix static/img/clients/,${IMG_CLIENTS}) ## Regenerate rasterized images from SVG sources (needs inkscape, imagemagick)
+# Actions' generate-min) does not need Inkscape. Bitbucket runs
+# `make -B img-deps` to check the sources still rasterize: -B forces the
+# rebuild, which Make would otherwise skip because a fresh checkout leaves
+# the committed PNGs as new as their sources.
+img-deps: check-img-sources $(addprefix static/img/,${IMG_CONVERT}) $(addprefix static/img/clients/,${IMG_CLIENTS}) ## Regenerate rasterized images from SVG sources (needs inkscape, imagemagick)
 .PHONY: img-deps
 
 ### Generate site

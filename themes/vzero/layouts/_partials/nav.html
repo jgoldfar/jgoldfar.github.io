@@ -10,22 +10,15 @@
   <div class="container navbar__inner">
     <a class="navbar__brand" href="{{ "/" | relLangURL }}"{{ if .IsHome }} aria-current="page"{{ end }}>
       {{- with site.Params.logo }}
-        {{- /* High-density copies: NAME@2x.EXT and NAME@3x.EXT next to the
-             logo under static/ (made by the Makefile's img-deps), listed
-             only if present. width/height come from the 1x file, which
-             sets the display size; browsers pick a copy by screen density. */}}
-        {{- $ext := path.Ext . }}
-        {{- $base := strings.TrimSuffix $ext . }}
-        {{- $srcset := slice (printf "%s 1x" (. | relURL)) }}
-        {{- range slice 2 3 }}
-          {{- $hd := printf "%s@%dx%s" $base . $ext }}
-          {{- if fileExists (path.Join "static" $hd) }}
-            {{- $srcset = $srcset | append (printf "%s %dx" ($hd | relURL) .) }}
-          {{- end }}
-        {{- end }}
+        {{- /* Shown 56 CSS px tall (3.5rem, .navbar__brand img in main.css),
+             width from the image's aspect ratio. An SVG logo is sharp at
+             any screen density; it must have its text converted to shapes
+             (the site Makefile's outline-svgs), because SVGs don't embed
+             fonts. width/height reserve the space before it loads; CSS
+             shrinks it on screens narrower than the logo. */}}
+        {{- $height := 56 }}
       <img src="{{ . | relURL }}" alt="{{ site.Title }}"
-        {{- if gt (len $srcset) 1 }} srcset="{{ delimit $srcset ", " }}"{{ end }}
-        {{- with partial "image-size.html" . }} width="{{ .Width }}" height="{{ .Height }}"{{ end }}>
+        {{- with partial "image-size.html" . }} width="{{ math.Round (mul $height .Ratio) | int }}" height="{{ $height }}"{{ end }}>
       {{- else }}
       {{ site.Title }}
       {{- end }}

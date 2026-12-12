@@ -84,8 +84,9 @@ theme = "vzero"
     about_us = "<p>Quoi que vous fassiez, écrasez l'infâme, et aimez qui vous aime. - Voltaire</p><p>Always open to challenging new problems.</p>"
     copyright = "Copyright © 2018–present, Jonathan Goldfarb; all rights reserved."
 
-    # Under static/; its alt text is the site title.
-    logo = "img/logo.png"
+    # Under static/; its alt text is the site title. Generated from
+    # deps/logo-pacifico.svg by `make outline-svgs` (see the Makefile).
+    logo = "img/logo.svg"
     # Shown in two places: the contact page's side box (heading overridden to
     # "Availability" in i18n/en.yaml) and the footer's "Contact" column, which
     # also holds the "Go to contact page" button. Removing this hides both.

@@ -7,7 +7,7 @@
    viewBox="0 0 1200 627"
    version="1.1"
    id="svg5"
-   inkscape:version="1.1.1 (c3084ef, 2021-09-22)"
+   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
    sodipodi:docname="linkedin-featured.svg"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
@@ -24,14 +24,16 @@
      inkscape:document-units="px"
      showgrid="false"
      inkscape:zoom="0.33795535"
-     inkscape:cx="593.27363"
-     inkscape:cy="369.87134"
+     inkscape:cx="591.79415"
+     inkscape:cy="368.39186"
      inkscape:window-width="1254"
      inkscape:window-height="656"
      inkscape:window-x="34"
-     inkscape:window-y="26"
+     inkscape:window-y="34"
      inkscape:window-maximized="0"
-     inkscape:current-layer="layer14" />
+     inkscape:current-layer="layer1"
+     inkscape:showpageshadow="2"
+     inkscape:deskcolor="#d1d1d1" />
   <defs
      id="defs2">
     <inkscape:path-effect
@@ -96,9 +98,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter40996"
-       x="-0.051498501"
+       x="-0.051921372"
        y="-0.42233964"
-       width="1.102997"
+       width="1.1038427"
        height="1.8446793">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -122,9 +124,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41004"
-       x="-0.085688189"
+       x="-0.086150772"
        y="-0.34566942"
-       width="1.1713764"
+       width="1.1723015"
        height="1.6913388">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -252,9 +254,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41044"
-       x="-0.078714388"
+       x="-0.078797673"
        y="-0.33868267"
-       width="1.1574288"
+       width="1.1575953"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -278,9 +280,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41052"
-       x="-0.038337414"
+       x="-0.038420922"
        y="-0.34057571"
-       width="1.0766748"
+       width="1.0768418"
        height="1.6811514">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -304,9 +306,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41060"
-       x="-0.028881502"
+       x="-0.028908906"
        y="-0.34057571"
-       width="1.057763"
+       width="1.0578178"
        height="1.6811514">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -330,9 +332,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41068"
-       x="-0.055424877"
+       x="-0.0554478"
        y="-0.33868267"
-       width="1.1108498"
+       width="1.1108956"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -382,9 +384,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41084"
-       x="-0.027554081"
+       x="-0.027617662"
        y="-0.33868267"
-       width="1.0551082"
+       width="1.0552353"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -408,9 +410,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41092"
-       x="-0.047411263"
+       x="-0.047498619"
        y="-0.33868267"
-       width="1.0948225"
+       width="1.0949972"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -434,9 +436,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41100"
-       x="-0.034618718"
+       x="-0.03462945"
        y="-0.33868267"
-       width="1.0692374"
+       width="1.0692589"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -460,9 +462,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41108"
-       x="-0.035687824"
+       x="-0.035752547"
        y="-0.33868267"
-       width="1.0713756"
+       width="1.0715051"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -486,9 +488,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41116"
-       x="-0.23112172"
+       x="-0.23144096"
        y="-0.42101319"
-       width="1.4622434"
+       width="1.4628819"
        height="1.8420264">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -512,9 +514,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41124"
-       x="-0.047072887"
+       x="-0.043065049"
        y="-0.31469766"
-       width="1.0941458"
+       width="1.083651"
        height="1.6293953">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -525,9 +527,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41128"
-       x="-0.058333593"
+       x="-0.058506722"
        y="-0.33868267"
-       width="1.1166672"
+       width="1.1170134"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -551,9 +553,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41136"
-       x="-0.021929492"
+       x="-0.021979833"
        y="-0.33868267"
-       width="1.043859"
+       width="1.0439597"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -577,9 +579,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41144"
-       x="-0.057245471"
+       x="-0.056873621"
        y="-0.31469747"
-       width="1.1144909"
+       width="1.1104732"
        height="1.6293949">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -590,9 +592,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41148"
-       x="-0.059556868"
+       x="-0.059716054"
        y="-0.33868267"
-       width="1.1191137"
+       width="1.1194321"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -616,9 +618,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41156"
-       x="-0.021552237"
+       x="-0.021609912"
        y="-0.33868267"
-       width="1.0431045"
+       width="1.0432198"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -642,9 +644,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41164"
-       x="-0.036539988"
+       x="-0.036557925"
        y="-0.33868267"
-       width="1.07308"
+       width="1.0731159"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -668,9 +670,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41172"
-       x="-0.10732634"
+       x="-0.10739513"
        y="-0.33868267"
-       width="1.2146527"
+       width="1.2147903"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -694,9 +696,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41180"
-       x="-0.055102376"
+       x="-0.053839795"
        y="-0.21933464"
-       width="1.1102048"
+       width="1.1041772"
        height="1.4386693">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -707,9 +709,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41184"
-       x="-0.056628336"
+       x="-0.056652271"
        y="-0.33868267"
-       width="1.1132567"
+       width="1.1133045"
        height="1.6773653">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -733,9 +735,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41192"
-       x="-0.050349105"
+       x="-0.048916947"
        y="-0.21933464"
-       width="1.1006982"
+       width="1.0946517"
        height="1.4386693">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -746,9 +748,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41196"
-       x="-0.044176971"
+       x="-0.044209025"
        y="-0.34057571"
-       width="1.0883539"
+       width="1.088418"
        height="1.6811514">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -772,9 +774,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41204"
-       x="-0.08748897"
+       x="-0.087534678"
        y="-0.5684928"
-       width="1.1749779"
+       width="1.1750694"
        height="2.1369856">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -837,9 +839,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41224"
-       x="-0.15140607"
+       x="-0.1514389"
        y="-1.0583888"
-       width="1.3028121"
+       width="1.3028778"
        height="3.1167777">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -876,9 +878,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41236"
-       x="-0.44678998"
+       x="-0.44717153"
        y="-1.0643046"
-       width="1.89358"
+       width="1.8943431"
        height="3.1286092">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -889,9 +891,9 @@
        style="color-interpolation-filters:sRGB;"
        inkscape:label="Blur"
        id="filter41240"
-       x="-0.072250825"
+       x="-0.072263289"
        y="-1.0530676"
-       width="1.1445016"
+       width="1.1445266"
        height="3.1061352">
       <feGaussianBlur
          stdDeviation="2 2"
@@ -4255,16 +4257,6 @@
          id="path850"
          style="display:inline;fill:#3f3d56;fill-opacity:1;stroke-width:0.925119" />
     </g>
-    <text
-       xml:space="preserve"
-       id="text4522"
-       style="font-style:normal;font-weight:normal;font-size:192px;line-height:1.25;font-family:sans-serif;white-space:pre;shape-inside:url(#rect4524);fill:#000000;fill-opacity:1;stroke:none"><tspan
-         x="38.320312"
-         y="344.12836"
-         id="tspan52538"><tspan
-           dx="0 66.9375 43.3125 47.625 45.1875 37.6875 48.1875 45.1875 46.5 25.5 77.8125 43.3125 30.375 49.5 34.125 45.1875 43.6875"
-           style="font-size:96px;font-family:Pacifico;-inkscape-font-specification:Pacifico"
-           id="tspan52536">Jonathan Goldfarb</tspan></tspan></text>
     <g
        inkscape:groupmode="layer"
        id="layer6"

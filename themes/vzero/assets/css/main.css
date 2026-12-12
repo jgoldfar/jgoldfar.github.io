@@ -282,10 +282,14 @@ main:focus {
   text-decoration: none;
 }
 
+/* Size comes from the width/height attributes (56px tall, set in
+   layouts/_partials/nav.html). Don't use `width: auto` here: an SVG's own
+   size can be far larger (the logo's is ~850px wide). On narrow screens,
+   max-width shrinks it and height: auto keeps the proportions. */
 .navbar__brand img {
   display: block;
-  width: auto;
-  max-height: 3.5rem;
+  max-width: calc(100vw - 2 * var(--gutter));
+  height: auto;
 }
 
 .navbar__menu {

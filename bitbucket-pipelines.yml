@@ -9,8 +9,11 @@ pipelines:
           # imagemagick: convert/identify, used by img-deps to rebuild favicon.ico.
           - apt-get -qq update && apt-get -qq -y install build-essential curl inkscape imagemagick git
           - make hugo-env
-          # Check SVG sources still rasterize; print template/path diagnostics.
-          - make -B img-deps generate-debug
+          # Check the outlined (font-free) SVG sources still rasterize, and
+          # print template/path diagnostics. -B forces the rebuild, since
+          # the committed PNGs look up to date after a fresh checkout.
+          - make -B img-deps
+          - make generate-debug
           # Fallback deployable build, using the same target as GitHub Actions.
           # Start from an empty public/: Hugo never removes stale files.
           - rm -rf public
