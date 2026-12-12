@@ -2,8 +2,10 @@
 
 A personal-site theme derived from [Universal](https://github.com/devcows/hugo-universal-theme)
 (Bootstrapious template, Hugo port by DevCows), vendored into this site and
-rewritten in December 2026: it has no Bootstrap, jQuery, JavaScript, or
-third-party requests, and all assets are self-hosted.
+rewritten in December 2026: no Bootstrap or jQuery, all assets self-hosted,
+and a strict Content-Security-Policy (`layouts/_partials/csp.html`). The only
+JavaScript is the optional Google Analytics loader (`assets/js/analytics.js`),
+which honours Global Privacy Control and Do Not Track.
 
 Configuration is documented where it is used:
 

@@ -1,0 +1,29 @@
+{{- /*
+  schema.org Person data (JSON-LD) on the home page, which helps search
+  engines connect the site with the person's other profiles.
+  https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data
+
+  Reads params.person in hugo.toml:
+    name (default: site title), honorificSuffix, jobTitle (all optional)
+  plus params.email, the home page description, and every http(s) link in
+  [[menu.topbar]] as `sameAs` (profile URLs).
+
+  The JSON is written key by key (Hugo's `merge` can lowercase keys, and
+  schema.org names are case-sensitive); each value goes through jsonify,
+  which escapes it, so nothing in it can end the <script> element.
+*/ -}}
+{{- if .IsHome }}
+  {{- $p := site.Params.person | default dict }}
+  {{- $sameAs := slice }}
+  {{- range site.Menus.topbar }}
+    {{- if strings.HasPrefix .URL "http" }}{{ $sameAs = $sameAs | append .URL }}{{ end }}
+  {{- end -}}
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Person"
+  {{- printf `,"name":%s` ($p.name | default site.Title | jsonify) | safeJS }}
+  {{- with $p.honorificSuffix }}{{ printf `,"honorificSuffix":%s` (jsonify .) | safeJS }}{{ end }}
+  {{- with $p.jobTitle }}{{ printf `,"jobTitle":%s` (jsonify .) | safeJS }}{{ end }}
+  {{- with .Description }}{{ printf `,"description":%s` (jsonify .) | safeJS }}{{ end }}
+  {{- with site.Params.email }}{{ printf `,"email":%s` (printf "mailto:%s" . | jsonify) | safeJS }}{{ end }}
+  {{- with $sameAs }}{{ printf `,"sameAs":%s` (jsonify .) | safeJS }}{{ end }}
+  {{- printf `,"url":%s` (jsonify site.Home.Permalink) | safeJS }}}</script>
+{{- end }}

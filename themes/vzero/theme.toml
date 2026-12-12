@@ -1,10 +1,10 @@
 name = "JGv0"
 license = "MIT"
 licenselink = "https://github.com/devcows/hugo-universal-theme/blob/master/LICENSE"
-description = "Personal-site theme derived from the Universal theme; vendored and rewritten by JG (no Bootstrap, jQuery, or JavaScript)"
+description = "Personal-site theme derived from the Universal theme; vendored and rewritten by JG (no Bootstrap or jQuery; JavaScript only for optional analytics)"
 homepage = "https://github.com/devcows/hugo-universal-theme"
 tags = ["company", "portfolio", "minimal", "responsive"]
-features = ["responsive", "accessible", "no-javascript"]
+features = ["responsive", "accessible", "content-security-policy"]
 # layouts/ uses the template system introduced in Hugo 0.146
 # (baseof.html, home.html, page.html, _partials/).
 min_version = "0.146.0"

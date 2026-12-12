@@ -1,4 +1,6 @@
 <meta charset="utf-8">
+{{- /* Before any stylesheet or script, so it covers all of them. */}}
+{{ partial "csp.html" . }}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {{- /* Page titles carry the site name so browser tabs, bookmarks and search
      results say whose site this is; the home page is just the site title. */}}
@@ -31,6 +33,8 @@
 {{- with .OutputFormats.Get "rss" }}
 <link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink }}" title="{{ site.Title }}">
 {{- end }}
+
+{{ partial "structured-data.html" . }}
 
 {{- /* Link previews (LinkedIn, Slack, etc.) read Open Graph; X falls back to
      og:* for everything except the card type. Image: the page's first

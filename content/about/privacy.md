@@ -4,7 +4,7 @@ description: "What information this site collects, who receives it, and how to c
 draft: false
 ---
 
-_Last updated December 8, 2026._
+_Last updated December 11, 2026._
 
 This is the personal website of Jonathan Goldfarb. This notice describes what information is collected when you visit, who receives it, and what I do with it.
 
@@ -21,7 +21,7 @@ I use this information only to reply to you. I don't sell it or share it with an
 This site uses Google Analytics 4 to count visits and see which pages are viewed.
 Google Analytics sets cookies and collects information such as the pages you view, your approximate location, your device and browser type, and the site that referred you.
 Google describes how it uses this data in [How Google uses information from sites that use its services](https://policies.google.com/technologies/partner-sites).
-If your browser sends a Do Not Track signal, the site does not start Google Analytics tracking. Google's script file is still downloaded, so Google receives your IP address.
+If your browser sends a [Global Privacy Control](https://globalprivacycontrol.org/) or Do Not Track signal, the site doesn't load Google Analytics at all, so Google receives nothing from your visit.
 You can also opt out with [Google's opt-out browser add-on](https://tools.google.com/dlpage/gaoptout), or by blocking cookies or scripts in your browser.
 
 The site sets no other cookies and has no user accounts.

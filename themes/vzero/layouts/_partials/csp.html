@@ -1,0 +1,41 @@
+{{- /*
+  Content-Security-Policy: the browser refuses any script, style, font,
+  image, or connection not listed here, so injected or unexpected code
+  can't run. GitHub Pages can't send response headers, so this is a <meta>
+  tag; that form can't set frame-ancestors or reporting, which need a header.
+
+  Built from config, so it stays in step with the site:
+    - Google Analytics hosts (Google's documented GA4 list) only when
+      partials/analytics.html would load it;
+    - the contact form's origin from params.formspree_action.
+  Everything else is this site only ('self'). Templates must not use inline
+  <script> or style="" (deps/check-output.sh enforces it); JSON-LD data
+  blocks are allowed because browsers don't execute them.
+
+  Skipped under `hugo server`, whose live-reload script is inline.
+*/ -}}
+{{- if not hugo.IsServer }}
+  {{- $script := slice "'self'" }}
+  {{- $connect := slice "'self'" }}
+  {{- $img := slice "'self'" }}
+  {{- if and site.Config.Services.GoogleAnalytics.ID (not site.Config.Privacy.GoogleAnalytics.Disable) }}
+    {{- $script = $script | append "https://*.googletagmanager.com" }}
+    {{- $connect = $connect | append "https://*.google-analytics.com" "https://*.analytics.google.com" "https://*.googletagmanager.com" }}
+    {{- $img = $img | append "https://*.google-analytics.com" "https://*.googletagmanager.com" }}
+  {{- end }}
+  {{- $form := slice "'self'" }}
+  {{- with site.Params.formspree_action }}
+    {{- with urls.Parse . }}{{ $form = $form | append (printf "%s://%s" .Scheme .Host) }}{{ end }}
+  {{- end }}
+  {{- $policy := slice
+        "default-src 'none'"
+        (printf "script-src %s" (delimit $script " "))
+        "style-src 'self'"
+        "font-src 'self'"
+        (printf "img-src %s" (delimit $img " "))
+        (printf "connect-src %s" (delimit $connect " "))
+        (printf "form-action %s" (delimit $form " "))
+        "base-uri 'self'"
+        "manifest-src 'self'" }}
+<meta http-equiv="Content-Security-Policy" content="{{ delimit $policy "; " }}">
+{{- end }}

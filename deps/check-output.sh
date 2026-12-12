@@ -28,14 +28,33 @@ while IFS= read -r f; do
 	fail "unwanted file published: $f"
 done < <(find "$dir" \( -name '.DS_Store' -o -name '.gitignore' -o -name '*.xcf' -o -name '*.md' \) -print)
 
-# Every real page has a non-empty <title> and meta description. Skipped:
-# the search-console verification stub and Hugo alias/redirect pages.
+# Per-page checks on every real page. Skipped: the search-console
+# verification stub and Hugo alias/redirect pages. Patterns allow for
+# --minify, which drops attribute quotes and shortens alt="" to alt.
 while IFS= read -r f; do
 	grep -qiE '<meta http-equiv="?refresh' "$f" && continue
+	# Search results and link previews.
 	grep -qE '<title>[^<[:space:]][^<]*</title>' "$f" ||
 		fail "missing or empty <title>: $f"
 	grep -qE '<meta name="?description"? content="?[^" >]' "$f" ||
 		fail "missing or empty meta description: $f"
+	# Accessibility: page language (screen-reader pronunciation), one main
+	# heading, and alt text on every image (alt="" marks decorative ones).
+	grep -qE '<html[^>]* lang="?[a-zA-Z]' "$f" ||
+		fail "missing <html lang>: $f"
+	h1s=$(grep -oE '<h1[ >]' "$f" | wc -l | tr -d ' ')
+	[ "$h1s" -eq 1 ] || fail "$h1s <h1> elements (want exactly 1): $f"
+	grep -oE '<img[^>]*>' "$f" | grep -qvE ' alt([ =>]|$)' &&
+		fail "<img> without alt attribute: $f"
+	# Content-Security-Policy (themes/vzero/layouts/_partials/csp.html):
+	# present, and nothing it would block: inline scripts (JSON-LD data
+	# blocks are fine, browsers don't run them) and inline styles.
+	grep -qiE '<meta http-equiv="?content-security-policy' "$f" ||
+		fail "missing Content-Security-Policy <meta>: $f"
+	grep -oE '<script[^>]*>' "$f" | grep -qvE ' src=|type="?application/ld\+json' &&
+		fail "inline <script> (blocked by the CSP; use a file in assets/js/): $f"
+	grep -qE '<[a-zA-Z][^>]* style=|<style[ >]' "$f" &&
+		fail "inline style (blocked by the CSP; use assets/css/): $f"
 done < <(find "$dir" -name '*.html' ! -name 'google*.html' -print)
 
 # Strings that must never be published.
@@ -53,6 +72,9 @@ done < <(grep -rlF 'ZgotmplZ' "$dir")
 
 # Pages load styles, scripts, and fonts only from this site, except Google
 # Analytics: content/about/privacy.md promises no other third parties.
+# (The analytics loader now adds gtag.js at run time, so normally nothing
+# third-party appears in the HTML at all; the CSP enforces the same rule
+# in the browser.)
 # Checks absolute (https://, //) URLs in <script src> and <link href>
 # (stylesheets, preloads, icons); <a> links and the site's own URLs
 # (canonical, RSS) are fine. Quotes are optional: --minify drops them.

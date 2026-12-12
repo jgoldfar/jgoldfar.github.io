@@ -24,9 +24,11 @@ theme = "vzero"
   [services.googleAnalytics]
     ID = "G-WPL5NCVTN1"
 
-# Built into the page's analytics snippet at build time; each visitor's
-# browser then skips the tracking call if it sends Do Not Track. Keep in
-# sync with content/about/privacy.md.
+# Read by the theme's analytics loader (themes/vzero/assets/js/analytics.js):
+# with respectDoNotTrack, visitors whose browser sends Global Privacy Control
+# or Do Not Track aren't tracked, and Google's script is never downloaded.
+# Local `hugo server` previews never load analytics. Keep in sync with
+# content/about/privacy.md.
 [privacy]
   [privacy.googleAnalytics]
     respectDoNotTrack = true
@@ -110,6 +112,13 @@ theme = "vzero"
 [params.topbar]
     enable = true
     text = "Always Open."
+
+# schema.org Person data on the home page (search engines). Profile links
+# come from [[menu.topbar]], the description from content/_index.md.
+[params.person]
+    name = "Jonathan Goldfarb"
+    honorificSuffix = "Ph.D."
+    # jobTitle = "Technical Program Manager"
 
 # Homepage sections; their items live in data/<section>/. Each shows only
 # when `enable = true` and its data directory has files.

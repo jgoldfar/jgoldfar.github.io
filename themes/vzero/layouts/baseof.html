@@ -18,8 +18,6 @@
 
   {{ partial "footer.html" . }}
 
-  {{- /* Hugo's built-in GA4 snippet: async, and honours privacy.googleAnalytics
-       (respectDoNotTrack) in hugo.toml. Keep content/about/privacy.md in sync. */}}
-  {{ template "_internal/google_analytics.html" . }}
+  {{ partial "analytics.html" . }}
 </body>
 </html>

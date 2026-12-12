@@ -1,0 +1,12 @@
+{{- /*
+  Google Analytics 4 via a self-hosted, fingerprinted loader
+  (assets/js/analytics.js; read it for the privacy behaviour). Rendered only
+  when services.googleAnalytics.ID is set, privacy.googleAnalytics.disable
+  isn't, and the site isn't being served by `hugo server` (so local
+  previews aren't counted as visits).
+*/ -}}
+{{- if and site.Config.Services.GoogleAnalytics.ID (not site.Config.Privacy.GoogleAnalytics.Disable) (not hugo.IsServer) }}
+  {{- with resources.Get "js/analytics.js" | resources.ExecuteAsTemplate "js/analytics.js" . | minify | fingerprint }}
+<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer></script>
+  {{- end }}
+{{- end }}
