@@ -208,13 +208,24 @@ check-img-sources: ## Fail if an SVG that images are built from still contains l
 	done
 .PHONY: check-img-sources
 
+# ImageMagick 7 (Homebrew) names its tool `magick`; its `convert` still
+# works but prints a deprecation warning. ImageMagick 6 (some Linux
+# distributions) has only `convert` and `identify`. Use whichever exists.
+ifneq ($(shell command -v magick 2>/dev/null),)
+MAGICK_CONVERT:=magick
+MAGICK_IDENTIFY:=magick identify
+else
+MAGICK_CONVERT:=convert
+MAGICK_IDENTIFY:=identify
+endif
+
 # Sizes for icon file. Browsers use 16-48px from favicon.ico; larger icons
 # come from apple-touch-icon.png, so omitting them keeps the .ico small.
 icoSizes:=16 32 48
 static/img/favicon.ico: deps/favicon-master.outlined.svg
 	$(foreach _icoSize,$(icoSizes),inkscape -w $(_icoSize) -h $(_icoSize) -o static/img/favicon-$(_icoSize).png $<;)
-	convert $(addsuffix .png,$(addprefix static/img/favicon-,$(icoSizes))) $@
-	identify $@ || echo 'Failed to identify.'
+	$(MAGICK_CONVERT) $(addsuffix .png,$(addprefix static/img/favicon-,$(icoSizes))) $@
+	$(MAGICK_IDENTIFY) $@ || echo 'Failed to identify.'
 	$(RM) $(addsuffix .png,$(addprefix static/img/favicon-,$(icoSizes)))
 .SECONDARY: static/img/favicon.ico
 

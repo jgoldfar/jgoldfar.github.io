@@ -6,7 +6,8 @@ pipelines:
         name: Verify and build fallback site
         script:
           # https://packages.debian.org/search?suite=bookworm&keywords=...
-          # imagemagick: convert/identify, used by img-deps to rebuild favicon.ico.
+          # imagemagick: used by img-deps to rebuild favicon.ico (the Makefile
+          # uses `magick` if present, else IM6's `convert`/`identify`).
           - apt-get -qq update && apt-get -qq -y install build-essential curl inkscape imagemagick git
           - make hugo-env
           # Check the outlined (font-free) SVG sources still rasterize, and
