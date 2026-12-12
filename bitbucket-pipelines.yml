@@ -10,7 +10,7 @@ pipelines:
           - apt-get -qq update && apt-get -qq -y install build-essential curl inkscape imagemagick git
           - make hugo-env
           # Check SVG sources still rasterize; print template/path diagnostics.
-          - make generate-debug
+          - make -B img-deps generate-debug
           # Fallback deployable build, using the same target as GitHub Actions.
           # Start from an empty public/: Hugo never removes stale files.
           - rm -rf public
