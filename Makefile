@@ -111,8 +111,10 @@ hugo-env: $(HUGO)
 	$(HUGO) env
 
 ### CV/Resume
-# The resume linked from the site is static/res.pdf, updated by hand; there is
-# no automated download (the old Bintray source shut down in 2021).
+# The resume linked from the site is static/Jonathan-Goldfarb-Resume.pdf,
+# updated by hand. The file name is what recruiters see once it's saved,
+# forwarded, or uploaded. Keep the PDF's own Title metadata generic too:
+# browsers show it in the tab.
 #
 # Unused, kept for possible reuse: convert CV .bib files placed by hand in
 # $(CVPath) into data/cv/*.json. Nothing in content/ or the theme reads

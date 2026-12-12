@@ -57,6 +57,11 @@ while IFS= read -r f; do
 		fail "inline style (blocked by the CSP; use assets/css/): $f"
 done < <(find "$dir" -name '*.html' ! -name 'google*.html' -print)
 
+# The resume is published under its descriptive name only (see the
+# Makefile's CV/Resume notes)
+[ -f "$dir/Jonathan-Goldfarb-Resume.pdf" ] ||
+	fail "resume missing: $dir/Jonathan-Goldfarb-Resume.pdf"
+
 # Strings that must never be published.
 while IFS= read -r f; do
 	fail "outdated phone number (895-4184) in $f"
