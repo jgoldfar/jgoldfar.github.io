@@ -1,0 +1,17 @@
+{{- /*
+  Optional enhancements (assets/ts/enhance.ts), compiled from TypeScript by
+  Hugo's built-in esbuild: no Node.js needed to build the site. Minified and
+  fingerprinted, with `integrity` like the stylesheet. A module script is
+  deferred by default and skipped by browsers too old to run it.
+
+  Under `hugo server`, an inline source map lets browser dev tools show the
+  TypeScript (the CSP, which would block nothing here anyway, is off there).
+  Types are checked separately by `make typecheck`.
+*/ -}}
+{{- with resources.Get "ts/enhance.ts" }}
+  {{- $opts := dict "targetPath" "js/enhance.js" "format" "esm" "target" "es2022" "minify" true }}
+  {{- if hugo.IsServer }}{{ $opts = merge $opts (dict "sourceMap" "inline" "minify" false) }}{{ end }}
+  {{- with . | js.Build $opts | fingerprint }}
+<script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
+  {{- end }}
+{{- end }}

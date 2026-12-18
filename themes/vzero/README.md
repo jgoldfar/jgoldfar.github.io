@@ -3,9 +3,19 @@
 A personal-site theme derived from [Universal](https://github.com/devcows/hugo-universal-theme)
 (Bootstrapious template, Hugo port by DevCows), vendored into this site and
 rewritten in December 2026: no Bootstrap or jQuery, all assets self-hosted,
-and a strict Content-Security-Policy (`layouts/_partials/csp.html`). The only
-JavaScript is the optional Google Analytics loader (`assets/js/analytics.js`),
-which honours Global Privacy Control and Do Not Track.
+and a strict Content-Security-Policy (`layouts/_partials/csp.html`).
+
+JavaScript is optional everywhere; every page is complete without it:
+
+- `assets/js/analytics.js`: the Google Analytics loader, which honours Global
+  Privacy Control and Do Not Track.
+- `assets/ts/`: small enhancements in TypeScript (the home page card
+  spotlight), compiled by Hugo's built-in esbuild, so building the site needs
+  no Node.js. `make typecheck` in the site root checks the types (needs
+  Node.js; `tsconfig.json` and `package.json` here are for that only).
+
+Page transitions and scroll reveals are pure CSS (section 10 of
+`assets/css/main.css`) and switch off for `prefers-reduced-motion`.
 
 Configuration is documented where it is used:
 

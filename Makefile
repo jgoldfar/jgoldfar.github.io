@@ -289,6 +289,25 @@ generate-min: $(HUGO) $(HUGOFILE) ## Generate the deployable site into public/
 
 # Removes build outputs and the downloaded Hugo. Hugo never deletes stale
 # files from public/, so run this before a build you intend to inspect.
+### TypeScript
+# Hugo compiles the theme's TypeScript (themes/vzero/assets/ts/) with its
+# built-in esbuild, which strips types without checking them; this checks
+# them. Needs Node.js and npm, only for this target (CI runs it in both
+# systems); building the site never does. The TypeScript version is pinned,
+# with integrity hashes, in themes/vzero/package-lock.json; Dependabot
+# proposes updates. `npm ci` installs exactly that, without running package
+# install scripts.
+THEME_DIR:=themes/vzero
+TSC:=$(THEME_DIR)/node_modules/.bin/tsc
+
+$(TSC): $(THEME_DIR)/package.json $(THEME_DIR)/package-lock.json
+	npm ci --prefix $(THEME_DIR) --ignore-scripts --no-audit --no-fund
+	touch $@
+
+typecheck: $(TSC) ## Type-check the theme's TypeScript (needs Node.js and npm)
+	$(TSC) -p $(THEME_DIR)/tsconfig.json
+.PHONY: typecheck
+
 ### Checks on the built site
 # Run these after `make generate-min`; they read public/ and don't rebuild it.
 #
@@ -319,8 +338,8 @@ report-staleness: ## Report pinned tool versions behind their latest release (ne
 	bash deps/report-staleness.sh $(HUGO_VERSION) $(HTMLTEST_VERSION)
 .PHONY: report-staleness
 
-clean: ## Remove public/ and the downloaded Hugo and htmltest binaries
-	$(RM) -r public bin/htmltest-cache bin/htmltest-dependencies-cache
+clean: ## Remove public/, the downloaded Hugo and htmltest binaries, and the theme's node_modules/
+	$(RM) -r public bin/htmltest-cache bin/htmltest-dependencies-cache $(THEME_DIR)/node_modules
 	$(RM) ${HUGO} bin/LICENSE bin/README.md bin/hugo_*.tar.gz bin/hugo_*_checksums.txt
 	$(RM) ${HTMLTEST} bin/htmltest_*.tar.gz bin/htmltest_*_checksums.txt
 .PHONY: clean

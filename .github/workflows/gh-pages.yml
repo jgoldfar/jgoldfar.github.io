@@ -43,9 +43,25 @@ jobs:
       - name: Check built site (output regressions, internal links)
         run: |
           make check
+  # Hugo builds the theme's TypeScript without checking types; this does.
+  # Uses the Node.js preinstalled on the ubuntu-24.04 image (no setup action).
+  typecheck:
+    name: Type-check theme TypeScript
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Type-check
+        run: |
+          make typecheck
   build:
     name: Build pages for deployment
-    needs: verify
+    needs: [verify, typecheck]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

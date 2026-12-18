@@ -1,5 +1,6 @@
-# Opens a monthly PR bumping the SHA-pinned actions in .github/workflows/
-# (Dependabot updates the version comments too); CI then tests the PR.
+# Opens monthly PRs bumping the SHA-pinned actions in .github/workflows/
+# (Dependabot updates the version comments too) and the theme's TypeScript
+# (themes/vzero/package-lock.json); CI then tests the PR.
 # Hugo, htmltest, and the Bitbucket image aren't covered here:
 # `make report-staleness` reports those in the weekly CI run.
 version: 2
@@ -19,3 +20,12 @@ updates:
           - "*"
     commit-message:
       prefix: ci
+  # TypeScript, used only by `make typecheck` (themes/vzero/package.json).
+  - package-ecosystem: npm
+    directory: /themes/vzero
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build

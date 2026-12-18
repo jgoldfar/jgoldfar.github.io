@@ -1,0 +1,9 @@
+{
+  "name": "vzero-theme-tooling",
+  "private": true,
+  "description": "Dev tooling only: TypeScript for `make typecheck` (site root). The site builds with Hugo alone; Hugo's esbuild compiles assets/ts/.",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}
