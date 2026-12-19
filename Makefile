@@ -308,6 +308,17 @@ typecheck: $(TSC) ## Type-check the theme's TypeScript (needs Node.js and npm)
 	$(TSC) -p $(THEME_DIR)/tsconfig.json
 .PHONY: typecheck
 
+# The tests (themes/vzero/test/) are compiled by tsc to plain ES modules and
+# run by node itself: no test framework to install. The output directory
+# gets its own package.json so node treats the .js files as modules.
+TEST_OUT:=$(THEME_DIR)/node_modules/.cache/logo-test
+test: $(TSC) ## Run the theme's TypeScript tests (needs Node.js and npm)
+	$(RM) -r $(TEST_OUT)
+	$(TSC) -p $(THEME_DIR)/tsconfig.test.json
+	echo '{"type": "module"}' > $(TEST_OUT)/package.json
+	node $(TEST_OUT)/test/logo.test.js
+.PHONY: test
+
 ### Checks on the built site
 # Run these after `make generate-min`; they read public/ and don't rebuild it.
 #

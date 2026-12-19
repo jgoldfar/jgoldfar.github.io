@@ -1,0 +1,12 @@
+{
+  // `make test`: compiles test/ (and the modules it imports, which must not
+  // touch the DOM) to plain ES modules for Node. The Makefile adds a
+  // {"type": "module"} package.json to the output directory.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": ".",
+    "outDir": "node_modules/.cache/logo-test"
+  },
+  "include": ["test/**/*.ts"]
+}

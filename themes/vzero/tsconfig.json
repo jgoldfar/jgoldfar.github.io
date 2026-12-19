@@ -1,14 +1,17 @@
 {
-  // Type-checking only (`make typecheck` in the site root). Hugo's built-in
-  // esbuild compiles and bundles assets/ts/ (layouts/_partials/enhance.html),
-  // so nothing is emitted here. isolatedModules and verbatimModuleSyntax
-  // reject code esbuild, which compiles one file at a time, can't handle.
+  // Type-checking (`make typecheck` in the site root). Hugo's built-in esbuild
+  // compiles and bundles assets/ts/ (layouts/_partials/enhance.html), so
+  // nothing is emitted here; tsconfig.test.json emits test/ for `make test`.
+  // Imports name the .ts file (esbuild resolves it; emitted tests get .js).
+  // isolatedModules and verbatimModuleSyntax reject code esbuild, which
+  // compiles one file at a time, can't handle.
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "noEmit": true,
+    "rewriteRelativeImportExtensions": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "strict": true,
@@ -18,5 +21,5 @@
     "exactOptionalPropertyTypes": true,
     "skipLibCheck": true
   },
-  "include": ["assets/ts/**/*.ts"]
+  "include": ["assets/ts/**/*.ts", "test/**/*.ts"]
 }

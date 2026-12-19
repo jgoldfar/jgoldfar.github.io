@@ -1,0 +1,260 @@
+/*
+ * Logo console (assets/ts/logo/console.ts). Loaded only when the console
+ * is first opened, before its script, so visitors who never open it don't
+ * download it. Uses main.css's --accent if present.
+ *
+ * Colour pairs meet WCAG AA: --logo-text, --logo-dim (7.3:1), --logo-accent
+ * and --logo-error on --logo-bg; --logo-ink on --logo-paper (6.7:1).
+ */
+.logo-console {
+  --logo-bg: #13262a;
+  --logo-bar: #0d1c1f;
+  --logo-text: #dceff2;
+  --logo-dim: #93b7be;
+  --logo-accent: #7fd3e0;
+  --logo-error: #ffb4a8;
+  --logo-paper: #fbfaf4;
+  --logo-grid: rgb(56 167 187 / 0.14);
+  --logo-ink: #20616d;
+  --logo-turtle: #c2410c;
+  --logo-font: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --logo-ease: 0.28s cubic-bezier(0.2, 0, 0, 1);
+
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  max-width: none;
+  height: min(44rem, 85vh);
+  height: min(44rem, 85dvh);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--logo-text);
+  background: var(--logo-bg);
+  border: 0;
+  border-bottom: 3px solid var(--accent, #38a7bb);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.35);
+  font-family: var(--logo-font);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  /* Drops down from the top. Closing slides it back up: display and
+     overlay transition discretely so it stays visible meanwhile. */
+  translate: 0 -105%;
+  transition:
+    translate var(--logo-ease),
+    overlay var(--logo-ease) allow-discrete,
+    display var(--logo-ease) allow-discrete;
+}
+
+.logo-console[open] {
+  display: flex;
+  flex-direction: column;
+  translate: 0 0;
+}
+
+@starting-style {
+  .logo-console[open] {
+    translate: 0 -105%;
+  }
+}
+
+.logo-console::backdrop {
+  background-color: rgb(0 0 0 / 0);
+  transition:
+    background-color var(--logo-ease),
+    overlay var(--logo-ease) allow-discrete,
+    display var(--logo-ease) allow-discrete;
+}
+
+.logo-console[open]::backdrop {
+  background-color: rgb(0 0 0 / 0.35);
+}
+
+@starting-style {
+  .logo-console[open]::backdrop {
+    background-color: rgb(0 0 0 / 0);
+  }
+}
+
+.logo-console :focus-visible {
+  outline: 2px solid var(--logo-accent);
+  outline-offset: 2px;
+}
+
+.logo-console kbd {
+  padding: 0 0.35em;
+  font: inherit;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+}
+
+/* Title bar */
+.logo-console__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding: 0.4rem 1rem;
+  background: var(--logo-bar);
+}
+
+.logo-console__title {
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--logo-accent);
+}
+
+.logo-console__hint {
+  flex: 1;
+  margin: 0;
+  color: var(--logo-dim);
+}
+
+.logo-console__pref {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: var(--logo-dim);
+}
+
+.logo-console__button,
+.logo-console__try {
+  padding: 0.15rem 0.7rem;
+  font: inherit;
+  color: var(--logo-text);
+  background: transparent;
+  border: 1px solid var(--logo-dim);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.logo-console__button:hover:not(:disabled),
+.logo-console__try:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.logo-console__button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.logo-console__close {
+  font-size: 1.25em;
+  line-height: 1;
+  border-color: transparent;
+}
+
+/* Sheet and console: side by side when there's room, else stacked. */
+.logo-console__body {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  min-height: 0;
+}
+
+@media (min-width: 48rem) {
+  .logo-console__body {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
+  }
+}
+
+/* Graph paper, with lines through the turtle's home at the centre. */
+.logo-console__sheet {
+  position: relative;
+  background-color: var(--logo-paper);
+  background-image:
+    linear-gradient(var(--logo-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--logo-grid) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: calc(50% + 10px) calc(50% + 10px);
+}
+
+.logo-console__sheet canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.logo-console__side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.logo-console__transcript {
+  flex: 1;
+  min-height: 0;
+  padding: 0.75rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.logo-console__line {
+  min-height: 1.45em; /* keeps empty PRINT lines */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.logo-console__line--echo { color: var(--logo-dim); }
+.logo-console__line--error { color: var(--logo-error); }
+.logo-console__line--info { color: var(--logo-accent); }
+
+.logo-console__try {
+  padding-inline: 0.5rem;
+  text-align: start;
+  background: rgb(127 211 224 / 0.12);
+  border: 1px dashed var(--logo-accent);
+}
+
+.logo-console__prompt {
+  display: flex;
+  align-items: center;
+  gap: 0.6ch;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+}
+
+/* The prompt's focus indicator: an accent rule above it (plus the caret). */
+.logo-console__prompt:focus-within {
+  box-shadow: inset 0 2px 0 var(--logo-accent);
+}
+
+.logo-console__ps {
+  min-width: 1ch;
+  color: var(--logo-accent);
+}
+
+.logo-console__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.2rem 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  caret-color: var(--logo-accent);
+}
+
+.logo-console__input:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-console,
+  .logo-console::backdrop {
+    transition: none;
+  }
+}
+
+@media print {
+  .logo-console {
+    display: none !important;
+  }
+}

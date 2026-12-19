@@ -4,7 +4,7 @@ description: "What information this site collects, who receives it, and how to c
 draft: false
 ---
 
-_Last updated December 11, 2026._
+_Last updated December 17, 2026._
 
 This is the personal website of Jonathan Goldfarb. This notice describes what information is collected when you visit, who receives it, and what I do with it.
 
@@ -25,6 +25,7 @@ If your browser sends a [Global Privacy Control](https://globalprivacycontrol.or
 You can also opt out with [Google's opt-out browser add-on](https://tools.google.com/dlpage/gaoptout), or by blocking cookies or scripts in your browser.
 
 The site sets no other cookies and has no user accounts.
+If you turn off one of the site's keyboard shortcuts, your browser remembers that choice in its own storage; it is never sent anywhere.
 
 ## Services that deliver the site
 

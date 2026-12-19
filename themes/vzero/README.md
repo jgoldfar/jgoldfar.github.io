@@ -9,10 +9,13 @@ JavaScript is optional everywhere; every page is complete without it:
 
 - `assets/js/analytics.js`: the Google Analytics loader, which honours Global
   Privacy Control and Do Not Track.
-- `assets/ts/`: small enhancements in TypeScript (the home page card
-  spotlight), compiled by Hugo's built-in esbuild, so building the site needs
-  no Node.js. `make typecheck` in the site root checks the types (needs
-  Node.js; `tsconfig.json` and `package.json` here are for that only).
+- `assets/ts/`: enhancements in TypeScript, compiled by Hugo's built-in
+  esbuild (`layouts/_partials/enhance.html`), so building the site needs no
+  Node.js: the home page card spotlight, and a hidden Logo console (press
+  `~`, or open a page at `#logo`) whose interpreter loads only on first use.
+  Plan and status: `ROADMAP.md`. In the site root, `make typecheck` and
+  `make test` check it (they need Node.js; `tsconfig*.json`, `package.json`
+  and `test/` here are for them only).
 
 Page transitions and scroll reveals are pure CSS (section 10 of
 `assets/css/main.css`) and switch off for `prefers-reduced-motion`.

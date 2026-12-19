@@ -1,0 +1,38 @@
+/** Numbers in words, and the printed forms of Logo data (UCBLogo style). */
+import { isList, type Datum, type Word } from "./types.ts";
+
+const NUMERIC = /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+
+export function isNumeric(s: string): boolean {
+  return NUMERIC.test(s);
+}
+
+/** The number a word stands for, or undefined if it isn't numeric. */
+export function toNumber(d: Datum): number | undefined {
+  if (typeof d === "number") return d;
+  if (typeof d === "string" && NUMERIC.test(d)) return Number(d);
+  return undefined;
+}
+
+/**
+ * Integers print exactly; other numbers to 15 significant digits, like
+ * UCBLogo's "%.15g", so 10/3 prints 3.33333333333333 and 0.1 + 0.2 prints 0.3.
+ */
+export function formatNumber(n: number): string {
+  if (Number.isInteger(n) || !Number.isFinite(n)) return String(n);
+  return String(Number(n.toPrecision(15)));
+}
+
+export function wordText(w: Word): string {
+  return typeof w === "number" ? formatNumber(w) : w;
+}
+
+/** PRINT form: a list without its outer brackets. */
+export function printForm(d: Datum): string {
+  return isList(d) ? d.map(showForm).join(" ") : wordText(d);
+}
+
+/** SHOW form (and error messages): lists keep their brackets. */
+export function showForm(d: Datum): string {
+  return isList(d) ? `[${d.map(showForm).join(" ")}]` : wordText(d);
+}

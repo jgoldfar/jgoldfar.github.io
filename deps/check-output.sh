@@ -90,6 +90,24 @@ while IFS= read -r f; do
 	[ -n "$urls" ] && fail "third-party resource in $f (update content/about/privacy.md if intended): $(echo $urls)"
 done < <(find "$dir" -name '*.html' -print)
 
+# Size budgets for the optional JavaScript and its stylesheet, in gzipped
+# bytes (themes/vzero/ROADMAP.md). The enhancements script loads on every
+# page; the Logo console's files only when it's opened, but must exist,
+# since no page links them (so htmltest can't notice them missing).
+budget() { # glob, description, max bytes
+	local f size found=0
+	for f in $1; do
+		[ -f "$f" ] || continue
+		found=1
+		size=$(gzip -9c "$f" | wc -c | tr -d ' ')
+		[ "$size" -le "$3" ] || fail "$2 is $size bytes gzipped (budget $3): $f"
+	done
+	[ "$found" -eq 1 ] || fail "$2 not published: $1"
+}
+budget "$dir/js/enhance.*.js" "enhancements script" 2048
+budget "$dir/js/logo.*.js" "Logo console script" 15360
+budget "$dir/css/logo.*.css" "Logo console stylesheet" 3072
+
 if [ "$failed" -eq 0 ]; then
 	echo "check-output: OK"
 fi

@@ -4,13 +4,34 @@
   fingerprinted, with `integrity` like the stylesheet. A module script is
   deferred by default and skipped by browsers too old to run it.
 
-  Under `hugo server`, an inline source map lets browser dev tools show the
-  TypeScript (the CSP, which would block nothing here anyway, is off there).
-  Types are checked separately by `make typecheck`.
+  The Logo console (assets/ts/logo/console.ts + assets/css/logo.css) is
+  built here too but not linked: its URLs and SRI hashes are passed to
+  enhance.ts as @params (assets/ts/params.d.ts; keys kept lowercase, as
+  Hugo treats map keys case-insensitively), and the hotkey script loads
+  them on first use.
+
+  Same output on every page, so baseof.html uses partialCached.
+
+  Under `hugo server`, inline source maps let browser dev tools show the
+  TypeScript (the CSP is off there). Types are checked separately by
+  `make typecheck`; tests run with `make test`.
 */ -}}
+{{- $dev := hugo.IsServer }}
+
+{{- $logo := dict }}
+{{- with resources.Get "ts/logo/console.ts" }}
+  {{- $opts := dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "minify" (not $dev) }}
+  {{- if $dev }}{{ $opts = dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "sourceMap" "inline" }}{{ end }}
+  {{- $js := . | js.Build $opts | fingerprint }}
+  {{- with resources.Get "css/logo.css" }}
+    {{- $css := . | minify | fingerprint }}
+    {{- $logo = dict "js" $js.RelPermalink "jssri" $js.Data.Integrity "css" $css.RelPermalink "csssri" $css.Data.Integrity }}
+  {{- end }}
+{{- end }}
+
 {{- with resources.Get "ts/enhance.ts" }}
-  {{- $opts := dict "targetPath" "js/enhance.js" "format" "esm" "target" "es2022" "minify" true }}
-  {{- if hugo.IsServer }}{{ $opts = merge $opts (dict "sourceMap" "inline" "minify" false) }}{{ end }}
+  {{- $opts := dict "targetPath" "js/enhance.js" "format" "esm" "target" "es2022" "minify" (not $dev) "params" (dict "logo" $logo) }}
+  {{- if $dev }}{{ $opts = dict "targetPath" "js/enhance.js" "format" "esm" "target" "es2022" "sourceMap" "inline" "params" (dict "logo" $logo) }}{{ end }}
   {{- with . | js.Build $opts | fingerprint }}
 <script type="module" src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
   {{- end }}
