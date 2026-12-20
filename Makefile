@@ -312,12 +312,22 @@ typecheck: $(TSC) ## Type-check the theme's TypeScript (needs Node.js and npm)
 # run by node itself: no test framework to install. The output directory
 # gets its own package.json so node treats the .js files as modules.
 TEST_OUT:=$(THEME_DIR)/node_modules/.cache/logo-test
-test: $(TSC) ## Run the theme's TypeScript tests (needs Node.js and npm)
+test-build: $(TSC)
 	$(RM) -r $(TEST_OUT)
 	$(TSC) -p $(THEME_DIR)/tsconfig.test.json
 	echo '{"type": "module"}' > $(TEST_OUT)/package.json
+.PHONY: test-build
+
+test: test-build ## Run the theme's TypeScript tests (needs Node.js and npm)
 	node $(TEST_OUT)/test/logo.test.js
 .PHONY: test
+
+# Logo interpreter benchmarks (ROADMAP.md, Phase 4). Not run in CI: timings
+# on shared runners are too noisy to gate on. BENCH=fib runs only the
+# benchmarks whose names contain "fib".
+bench: test-build ## Time the Logo interpreter (BENCH=name to pick some)
+	node $(TEST_OUT)/test/logo.bench.js $(BENCH)
+.PHONY: bench
 
 ### Checks on the built site
 # Run these after `make generate-min`; they read public/ and don't rebuild it.
