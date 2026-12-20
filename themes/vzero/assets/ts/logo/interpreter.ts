@@ -38,9 +38,9 @@ import type { DocsState } from "./help.ts";
 import { badInput, printForm, showForm } from "./format.ts";
 import { callable, compile, type Arity, type CallInstr, type Instr, type Workspace } from "./parser.ts";
 import { PRIMS } from "./primitives.ts";
-import { incomplete, read, restOf } from "./reader.ts";
+import { incomplete, read } from "./reader.ts";
 import { Turtle } from "./turtle.ts";
-import { E, isList, isWord, LogoError, type Datum, type LogoList } from "./types.ts";
+import { E, isList, isWord, listOf, LogoError, LogoList, type Datum } from "./types.ts";
 
 export interface Host {
   readonly events: EventQueue;
@@ -182,7 +182,7 @@ export class Interpreter implements Workspace {
   /** TYPE's text, waiting for the rest of its line. */
   private lineBuffer = "";
   private topTest: boolean | undefined = undefined;
-  private lastError: LogoList = [];
+  private lastError: LogoList = LogoList.EMPTY;
   private errorAt: Place | null = null;
   private gensyms = 0;
   /** Descriptions for HELP (help.ts); the console fetches them. */
@@ -237,7 +237,7 @@ export class Interpreter implements Workspace {
         return;
       }
       const line = read(src);
-      const head = line[0];
+      const head = line.at(0);
       if (typeof head === "string" && head.toLowerCase() === "to") {
         this.beginDefinition(line);
       } else if (line.length > 0) {
@@ -258,10 +258,10 @@ export class Interpreter implements Workspace {
   }
 
   private beginDefinition(line: LogoList): void {
-    const name = line[1];
+    const name = line.at(1);
     if (name === undefined) throw new LogoError("not enough inputs to to", E.NOT_ENOUGH_INPUTS);
     const key = this.checkName("to", name);
-    parseParams("to", line.slice(2), true); // reject bad inputs now, not at END
+    parseParams("to", line.rest().rest(), true); // reject bad inputs now, not at END
     this.def = { name: name as string, key, title: line, lines: [] };
   }
 
@@ -278,10 +278,10 @@ export class Interpreter implements Workspace {
   private defineLine(src: string): void {
     const def = this.def!;
     const line = read(src);
-    const head = line[0];
+    const head = line.at(0);
     if (line.length === 1 && typeof head === "string" && head.toLowerCase() === "end") {
       this.def = null;
-      this.install(def.name, def.key, parseParams("to", def.title.slice(2), true), def.lines);
+      this.install(def.name, def.key, parseParams("to", def.title.rest().rest(), true), def.lines);
       this.print(`${def.name} defined`, "info");
     } else if (line.length > 0) {
       def.lines.push(line);
@@ -296,9 +296,9 @@ export class Interpreter implements Workspace {
   /** DEFINE: text is [[inputs...] [line] [line]...], as TEXT outputs. */
   define(name: Datum, text: LogoList): void {
     const key = this.checkName("define", name);
-    const inputs = text[0];
+    const inputs = text.at(0);
     if (inputs === undefined || !isList(inputs)) throw badInput("define", text);
-    const lines = text.slice(1);
+    const lines = text.rest().toArray();
     for (const l of lines) {
       if (!isList(l)) throw badInput("define", text);
     }
@@ -309,10 +309,10 @@ export class Interpreter implements Workspace {
   text(name: string): LogoList {
     const p = this.procs.get(name.toLowerCase());
     if (!p) throw badInput("text", name);
-    const inputs: Datum[] = [...p.required, ...p.optional.map((o) => [o.name, ...o.dflt])];
-    if (p.rest !== null) inputs.push([p.rest]);
+    const inputs: Datum[] = [...p.required, ...p.optional.map((o) => o.dflt.cons(o.name))];
+    if (p.rest !== null) inputs.push(listOf(p.rest));
     if (p.arity.dflt !== p.required.length) inputs.push(p.arity.dflt);
-    return [inputs, ...p.lines];
+    return listOf(LogoList.adopt(inputs), ...p.lines);
   }
 
   /** The TO line that would define a procedure (for HELP). */
@@ -430,13 +430,12 @@ export class Interpreter implements Workspace {
 
   private unbindTo(height: number): void {
     const { values, trailNames, trailOld } = this;
-    for (let i = trailNames.length - 1; i >= height; i--) {
-      const old = trailOld[i]!;
-      if (old === ABSENT) values.delete(trailNames[i]!);
-      else values.set(trailNames[i]!, old);
+    while (trailNames.length > height) {
+      const name = trailNames.pop()!;
+      const old = trailOld.pop()!;
+      if (old === ABSENT) values.delete(name);
+      else values.set(name, old);
     }
-    trailNames.length = height;
-    trailOld.length = height;
   }
 
   /**
@@ -606,7 +605,7 @@ export class Interpreter implements Workspace {
     if (nopt > 0 || proc.rest !== null) {
       const v: Value[] = args.slice(0, nreq);
       for (let i = 0; i < nopt; i++) v.push(i < given ? args[nreq + i]! : UNBOUND);
-      if (proc.rest !== null) v.push(args.slice(nreq + nopt));
+      if (proc.rest !== null) v.push(LogoList.adopt(args.slice(nreq + nopt)));
       vals = v;
     }
     let lines = proc.lines;
@@ -660,7 +659,7 @@ export class Interpreter implements Workspace {
       case CATCH: {
         let v = this.stack.length > f.base ? this.stack.pop()! : NOTHING;
         if (v === NOTHING && f.code.length === 0) this.noOutputFrom = f.label;
-        if (f.wrap) v = v === NOTHING ? [] : [v];
+        if (f.wrap) v = v === NOTHING ? LogoList.EMPTY : listOf(v);
         this.cut(this.frames.length - 1);
         this.stack.length = f.base;
         this.stack.push(v);
@@ -736,7 +735,7 @@ export class Interpreter implements Workspace {
     while (i >= 0 && !(this.frames[i]!.kind === CATCH && this.frames[i]!.tag === "error")) i--;
     if (i < 0) return false;
     const at = this.where();
-    this.lastError = [e.code, e.message, at ? at.proc.name : [], at?.line ?? []];
+    this.lastError = listOf(e.code, e.message, at ? at.proc.name : LogoList.EMPTY, at?.line ?? LogoList.EMPTY);
     this.unwindTo(i, NOTHING, "catch");
     return true;
   }
@@ -957,7 +956,7 @@ export class Interpreter implements Workspace {
   /** ERROR: the last error CATCH "ERROR caught, once; else []. */
   takeError(): LogoList {
     const e = this.lastError;
-    this.lastError = [];
+    this.lastError = LogoList.EMPTY;
     return e;
   }
 
@@ -978,15 +977,15 @@ export class Interpreter implements Workspace {
       return;
     }
     if (!isList(template)) throw badInput(label, template, E.APPLY_BAD);
-    const head = template[0];
+    const head = template.at(0);
     if (head !== undefined && isList(head)) {
-      const body = restOf(template);
+      const body = template.rest();
       if (body.length > 0 && body.every(isList)) {
-        const proc = makeProcedure(label, "template", parseParams(label, head, false), body as LogoList[]);
+        const proc = makeProcedure(label, "template", parseParams(label, head, false), body.toArray() as LogoList[]);
         this.enter(proc, args);
         return;
       }
-      const names = head.map((n) => paramName(label, n));
+      const names = slotNames(label, head);
       if (args.length < names.length) throw new LogoError(`not enough inputs to ${label}`, E.NOT_ENOUGH_INPUTS);
       if (args.length > names.length) throw new LogoError(`too many inputs to ${label}`, E.TOO_MUCH_IN_PARENS);
       this.pushList(LIST, body, label, "", names, args);
@@ -1069,7 +1068,19 @@ function paramName(caller: string, d: Datum | undefined, colon = false): string 
     const name = colon ? (d.startsWith(":") ? d.slice(1) : "") : d.replace(/^:/, "");
     if (name !== "") return name.toLowerCase();
   }
-  throw badInput(caller, d ?? []);
+  throw badInput(caller, d ?? LogoList.EMPTY);
+}
+
+const slotNamesCache = new WeakMap<LogoList, readonly string[]>();
+
+/** A named-slot template's input names, read once per list. */
+function slotNames(caller: string, head: LogoList): readonly string[] {
+  let names = slotNamesCache.get(head);
+  if (names === undefined) {
+    names = head.map((n) => paramName(caller, n));
+    slotNamesCache.set(head, names);
+  }
+  return names;
 }
 
 /**
@@ -1083,9 +1094,9 @@ function parseParams(caller: string, items: LogoList, colons: boolean): Params {
     if (p.dflt !== undefined) throw badInput(caller, item);
     if (isList(item)) {
       if (p.rest !== null) throw badInput(caller, item);
-      const name = paramName(caller, item[0], colons);
+      const name = paramName(caller, item.at(0), colons);
       if (item.length === 1) p.rest = name;
-      else p.optional.push({ name, dflt: item.slice(1) });
+      else p.optional.push({ name, dflt: item.rest() });
     } else if (typeof item === "number" || /^\d+$/.test(String(item))) {
       p.dflt = Number(item);
     } else {
@@ -1111,6 +1122,6 @@ function makeProcedure(caller: string, name: string, p: Params, lines: readonly 
     params: [...p.required, ...p.optional.map((o) => o.name), ...(p.rest !== null ? [p.rest] : [])],
     lines,
     arity: { min: nreq, dflt, max },
-    defaults: p.optional.map((o) => ["make", `"${o.name}`, ...o.dflt]),
+    defaults: p.optional.map((o) => LogoList.of(["make", `"${o.name}`, ...o.dflt])),
   };
 }

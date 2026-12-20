@@ -115,7 +115,8 @@ export function callable(name: string): boolean {
 
 function tokenize(list: LogoList): Token[] {
   const out: Token[] = [];
-  list.forEach((item, i) => {
+  for (let i = 0; i < list.length; i++) {
+    const item = list.at(i)!;
     if (typeof item === "number") out.push({ t: "num", v: item });
     else if (typeof item !== "string") out.push({ t: "const", v: item }); // a list or an array
     else {
@@ -123,7 +124,7 @@ function tokenize(list: LogoList): Token[] {
       if (lit === undefined) splitWord(item, out);
       else literalWord(item, lit, out);
     }
-  });
+  }
   return out;
 }
 

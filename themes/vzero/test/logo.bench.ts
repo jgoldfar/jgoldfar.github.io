@@ -91,7 +91,7 @@ const BENCHES: readonly Bench[] = [
   },
   {
     name: "list-length",
-    stresses: "recursion over BUTFIRST (copies the rest)",
+    stresses: "recursion over BUTFIRST",
     setup: "to len :l\nif emptyp :l [output 0]\noutput 1 + len bf :l\nend",
     verify: ["print len [a b c]", "3"],
     run: (n) => `ignore len iseq 1 ${n}`,
@@ -99,7 +99,7 @@ const BENCHES: readonly Bench[] = [
   },
   {
     name: "list-build",
-    stresses: "building a list with FPUT (copies it)",
+    stresses: "building a list with FPUT",
     setup: "to build :n :acc\nif :n = 0 [output :acc]\noutput build :n - 1 fput :n :acc\nend",
     verify: ["show build 3 []", "[1 2 3]"],
     run: (n) => `ignore build ${n} []`,
@@ -148,7 +148,7 @@ const BENCHES: readonly Bench[] = [
   },
   {
     name: "remdup",
-    stresses: "REMDUP (compares every pair)",
+    stresses: "REMDUP of words",
     setup: "",
     verify: ["show remdup [a b a c]", "[b a c]"],
     run: (n) => `ignore remdup iseq 1 ${n}`,

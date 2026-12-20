@@ -329,6 +329,16 @@ bench: test-build ## Time the Logo interpreter (BENCH=name to pick some)
 	node $(TEST_OUT)/test/logo.bench.js $(BENCH)
 .PHONY: bench
 
+# The same under V8's sampling profiler: one .cpuprofile per run in
+# BENCH_PROF (open it in Chrome DevTools' Performance panel, or summarise it
+# with deps/cpuprofile-top.pl). Pick a benchmark, e.g. BENCH=templates.
+BENCH_PROF:=$(THEME_DIR)/node_modules/.cache/logo-profile
+bench-profile: test-build ## Profile Logo benchmarks (BENCH=name) into .cpuprofile files
+	$(RM) -r $(BENCH_PROF)
+	node --cpu-prof --cpu-prof-dir=$(BENCH_PROF) $(TEST_OUT)/test/logo.bench.js $(BENCH)
+	perl deps/cpuprofile-top.pl $(BENCH_PROF)/*.cpuprofile
+.PHONY: bench-profile
+
 ### Checks on the built site
 # Run these after `make generate-min`; they read public/ and don't rebuild it.
 #

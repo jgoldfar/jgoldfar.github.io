@@ -14,7 +14,7 @@
  *    The parser then treats such a word whole (see `literalAt`), so
  *    "|(a)| and |a+b| aren't split at the parentheses or the "+".
  */
-import { E, LogoArray, LogoError, type Datum, type LogoList } from "./types.ts";
+import { E, LogoArray, LogoError, LogoList, type Datum } from "./types.ts";
 
 const CONTINUATION = /~[ \t]*(?:\r?\n|$)/y;
 const ORIGIN = /@(-?\d+)/y;
@@ -24,43 +24,22 @@ function isSpace(c: string): boolean {
 }
 
 /**
- * Words the reader built with bars or backslashes, by list and index. The
- * value says whether the first character was escaped (so a leading " or :
- * is part of the name, not a quote or a variable).
+ * Words the reader built with bars or backslashes, by list store and store
+ * index (which BUTFIRST and FPUT keep, see LogoList). The value says
+ * whether the first character was escaped (so a leading " or : is part of
+ * the name, not a quote or a variable).
  */
-const literals = new WeakMap<LogoList, Map<number, boolean>>();
+const literals = new WeakMap<readonly Datum[], Map<number, boolean>>();
 
 /**
  * Whether item `i` of `list` was written with bars or backslashes: undefined
  * if not, else whether its first character was escaped. Lists built by
- * primitives (FPUT, SENTENCE...) don't carry this; their words are split
- * like any other.
+ * primitives (SENTENCE, LPUT...) don't carry this; their words are split
+ * like any other. BUTFIRST of a list the reader built does, so a CASE
+ * clause's instructions parse as written.
  */
 export function literalAt(list: LogoList, i: number): boolean | undefined {
-  return literals.get(list)?.get(i);
-}
-
-const rests = new WeakMap<LogoList, LogoList>();
-
-/**
- * `list` without its first item, for lists that will be run (a CASE or
- * COND clause's instructions, an APPLY template's body). The same list
- * each time, so the parser's cache (keyed by identity) hits, and with the
- * bar/backslash marks moved along, so its words parse as written.
- */
-export function restOf(list: LogoList): LogoList {
-  let rest = rests.get(list);
-  if (rest === undefined) {
-    rest = list.slice(1);
-    const marks = literals.get(list);
-    if (marks) {
-      const moved = new Map<number, boolean>();
-      for (const [i, first] of marks) if (i > 0) moved.set(i - 1, first);
-      if (moved.size > 0) literals.set(rest, moved);
-    }
-    rests.set(list, rest);
-  }
-  return rest;
+  return literals.get(list.store)?.get(list.length - 1 - i);
 }
 
 interface Open {
@@ -91,8 +70,14 @@ export function read(text: string): LogoList {
     word += c;
   };
   const finish = (o: Open): LogoList => {
-    if (o.marks) literals.set(o.items, o.marks);
-    return o.items;
+    const n = o.items.length;
+    const l = LogoList.adopt(o.items);
+    if (o.marks) {
+      const byStore = new Map<number, boolean>();
+      for (const [i, first] of o.marks) byStore.set(n - 1 - i, first);
+      literals.set(l.store, byStore);
+    }
+    return l;
   };
 
   for (let i = 0; i < text.length; i++) {

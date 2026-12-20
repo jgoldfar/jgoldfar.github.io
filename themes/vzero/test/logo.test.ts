@@ -11,8 +11,8 @@ import { Interpreter, type StepResult } from "../assets/ts/logo/interpreter.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { SUMMARY, SUMMARY_TOPICS, type Docs } from "../assets/ts/logo/help.ts";
 import { PRIMS, type Prim } from "../assets/ts/logo/primitives.ts";
-import { incomplete, read, restOf } from "../assets/ts/logo/reader.ts";
-import { LogoArray } from "../assets/ts/logo/types.ts";
+import { incomplete, literalAt, read } from "../assets/ts/logo/reader.ts";
+import { listOf, LogoArray } from "../assets/ts/logo/types.ts";
 import { jslogoCases } from "./jslogo-cases.ts";
 
 let passed = 0;
@@ -588,10 +588,40 @@ check("a tail-recursive loop with a local stays bounded", maxTrail('to loop :n\n
 // Adapted from jslogo (Apache-2.0; notice and changes in jslogo-cases.ts).
 for (const [name, src, expected] of jslogoCases) check(`jslogo: ${name}`, transcript(src), expected);
 
+// Lists share their items (types.ts, LogoList): BUTFIRST and FPUT are O(1).
 {
   const l = read("a |b c| d");
-  check("restOf is the same list each time", restOf(l) === restOf(l), true);
+  check("butfirst is the same list each time", l.rest() === l.rest(), true);
+  check("bar marks survive butfirst", [literalAt(l.rest(), 0), literalAt(l.rest(), 1)], [true, undefined]);
+  const a = listOf(1, 2, 3);
+  const b = a.cons(0); // extends a's store in place
+  const c = a.cons(9); // must copy: b already took the slot
+  const d = a.rest().cons(8); // must copy too
+  check("fput shares safely", [a, b, c, d, a.rest()], [[1, 2, 3], [0, 1, 2, 3], [9, 1, 2, 3], [8, 2, 3], [2, 3]]);
+  check("lput and butlast copy", [a.snoc(4), a.butLast(), a], [[1, 2, 3, 4], [1, 2], [1, 2, 3]]);
+  check("empty list ends", [listOf().rest(), listOf(1).rest(), listOf().cons(1)], [[], [], [1]]);
 }
+
+const lists: readonly (readonly [string, string, readonly string[]])[] = [
+  [
+    "fput onto one list twice",
+    'make "a [1 2 3]\nmake "b fput 0 :a\nmake "c fput 9 :a\nshow (list :a :b :c)',
+    ["[[1 2 3] [0 1 2 3] [9 1 2 3]]"],
+  ],
+  ["fput onto a butfirst", 'make "a [1 2 3]\nmake "b fput "z bf :a\nshow (list :a :b)', ["[[1 2 3] [z 2 3]]"]],
+  ["push shares the list", 'make "s [1]\nmake "t :s\npush "s 2\npush "t 3\nshow (list :s :t)', ["[[2 1] [3 1]]"]],
+  ["member is the tail", 'show member "c [a b c d]\nshow member "x [a b]', ["[c d]", "[]"]],
+  ["remdup keeps the rightmost", "show remdup [1 a A 1.0 [x] [x] b]", ["[A 1.0 [x] b]"]],
+  ["remdup of a word", 'print remdup "abBa', ["Ba"]],
+  ["butlast and lput", "show butlast [1 2 3]\nshow lput 4 [1 2 3]\nshow butlast [1]", ["[1 2]", "[1 2 3 4]", "[]"]],
+  [
+    "recursive length over bf",
+    'to len :l\nif emptyp :l [output 0]\noutput 1 + len bf :l\nend\nprint len iseq 1 5000',
+    ["~ len defined", "5000"],
+  ],
+  ["case after a bar word", 'print case "|a b| [[[|a b|] "|x y|]]', ["x y"]],
+];
+for (const [name, src, expected] of lists) check(`lists: ${name}`, transcript(src), expected);
 
 // TYPE prints a long unfinished line, and so pauses for the screen.
 check("type splits a long line", transcript('repeat 5000 [type "a]').map((l) => l.length), [4096, 904]);

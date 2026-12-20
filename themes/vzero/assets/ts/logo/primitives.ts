@@ -15,8 +15,8 @@
 import { badInput as bad, printForm, showForm, toNumber, wordText } from "./format.ts";
 import { help } from "./help.ts";
 import type { Interpreter } from "./interpreter.ts";
-import { read, restOf } from "./reader.ts";
-import { isArray, isList, isWord, LogoArray, MAX_BUILD, type Datum, type LogoList } from "./types.ts";
+import { read } from "./reader.ts";
+import { isArray, isList, isWord, listOf, LogoArray, LogoList, MAX_BUILD, type Datum } from "./types.ts";
 
 type Args = readonly Datum[];
 type Fn = (vm: Interpreter, args: Args, name: string) => Datum | void;
@@ -84,7 +84,7 @@ function bool(name: string, v: Datum): boolean {
 /** A list to run: a list as is, a word as a one-word list (as RUN does). */
 function runnable(v: Datum, name: string): LogoList {
   if (isArray(v)) throw bad(name, v);
-  return isList(v) ? v : [v];
+  return isList(v) ? v : listOf(v);
 }
 
 const tf = (b: boolean): string => (b ? "true" : "false");
@@ -99,7 +99,9 @@ const lower = (s: string): string => s.toLowerCase();
 export function equal(a: Datum, b: Datum): boolean {
   if (isArray(a) || isArray(b)) return a === b;
   if (isList(a) || isList(b)) {
-    return isList(a) && isList(b) && a.length === b.length && a.every((x, i) => equal(x, b[i]!));
+    if (!isList(a) || !isList(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!equal(a.at(i)!, b.at(i)!)) return false;
+    return true;
   }
   const na = toNumber(a);
   const nb = toNumber(b);
@@ -129,12 +131,12 @@ fn("setheading seth", (vm, a, n) => vm.turtle.setHeading(num(n, a[0]!)), 1);
 fn("xcor", (vm) => vm.turtle.x, 0);
 fn("ycor", (vm) => vm.turtle.y, 0);
 fn("heading", (vm) => vm.turtle.heading, 0);
-fn("pos", (vm) => [vm.turtle.x, vm.turtle.y], 0);
+fn("pos", (vm) => listOf(vm.turtle.x, vm.turtle.y), 0);
 
 function point(name: string, v: Datum): readonly [number, number] {
   const p = list(name, v);
   if (p.length !== 2) throw bad(name, v);
-  return [num(name, p[0]!), num(name, p[1]!)];
+  return [num(name, p.at(0)!), num(name, p.at(1)!)];
 }
 
 fn("setpos", (vm, a, n) => vm.turtle.moveTo(...point(n, a[0]!)), 1);
@@ -253,9 +255,9 @@ fn(
     if (!Number.isSafeInteger(from)) throw bad(n, a[0]!);
     if (!Number.isSafeInteger(to) || Math.abs(to - from) >= MAX_BUILD) throw bad(n, a[1]!);
     const step = to >= from ? 1 : -1;
-    const out: number[] = [];
+    const out: Datum[] = [];
     for (let i = from; step > 0 ? i <= to : i >= to; i += step) out.push(i);
-    return out;
+    return LogoList.adopt(out);
   },
   2,
 );
@@ -266,8 +268,8 @@ fn(
     const to = num(n, a[1]!);
     const k = int(n, a[2]!);
     if (k < 1 || k > MAX_BUILD) throw bad(n, a[2]!);
-    if (k === 1) return [from];
-    return Array.from({ length: k }, (_, i) => from + ((to - from) * i) / (k - 1));
+    if (k === 1) return listOf(from);
+    return LogoList.adopt(Array.from({ length: k }, (_, i) => from + ((to - from) * i) / (k - 1)));
   },
   3,
 );
@@ -344,15 +346,15 @@ function part(name: string, v: Datum, onList: (l: LogoList) => Datum, onWord: (s
   return onWord(s);
 }
 
-const first = (n: string, v: Datum): Datum => part(n, v, (l) => l[0]!, (s) => s[0]!);
-const butfirst = (n: string, v: Datum): Datum => part(n, v, (l) => l.slice(1), (s) => s.slice(1));
+const first = (n: string, v: Datum): Datum => part(n, v, (l) => l.at(0)!, (s) => s[0]!);
+const butfirst = (n: string, v: Datum): Datum => part(n, v, (l) => l.rest(), (s) => s.slice(1));
 
 fn("first", (_, a, n) => first(n, a[0]!), 1);
 fn("butfirst bf", (_, a, n) => butfirst(n, a[0]!), 1);
-fn("last", (_, a, n) => part(n, a[0]!, (l) => l[l.length - 1]!, (s) => s[s.length - 1]!), 1);
-fn("butlast bl", (_, a, n) => part(n, a[0]!, (l) => l.slice(0, -1), (s) => s.slice(0, -1)), 1);
-fn("firsts", (_, a, n) => list(n, a[0]!).map((v) => first(n, v)), 1);
-fn("butfirsts bfs", (_, a, n) => list(n, a[0]!).map((v) => butfirst(n, v)), 1);
+fn("last", (_, a, n) => part(n, a[0]!, (l) => l.at(l.length - 1)!, (s) => s[s.length - 1]!), 1);
+fn("butlast bl", (_, a, n) => part(n, a[0]!, (l) => l.butLast(), (s) => s.slice(0, -1)), 1);
+fn("firsts", (_, a, n) => LogoList.adopt(list(n, a[0]!).map((v) => first(n, v))), 1);
+fn("butfirsts bfs", (_, a, n) => LogoList.adopt(list(n, a[0]!).map((v) => butfirst(n, v))), 1);
 fn(
   "item",
   (_, a, n) => {
@@ -360,10 +362,8 @@ fn(
     const v = a[1]!;
     let it: Datum | undefined;
     if (isArray(v)) it = v.items[i - v.origin];
-    else {
-      const items: readonly Datum[] | string = isList(v) ? v : wordText(v);
-      it = i >= 1 ? items[i - 1] : undefined;
-    }
+    else if (isList(v)) it = v.at(i - 1);
+    else it = i >= 1 ? wordText(v)[i - 1] : undefined;
     if (it === undefined) throw bad(n, a[0]!);
     return it;
   },
@@ -388,21 +388,34 @@ function oneChar(name: string, v: Datum): string {
 }
 fn("fput", (_, a, n) => {
   const b = a[1]!;
-  return isList(b) ? [a[0]!, ...b] : oneChar(n, a[0]!) + word(n, b);
+  return isList(b) ? b.cons(a[0]!) : oneChar(n, a[0]!) + word(n, b);
 }, 2);
 fn("lput", (_, a, n) => {
   const b = a[1]!;
-  return isList(b) ? [...b, a[0]!] : word(n, b) + oneChar(n, a[0]!);
+  return isList(b) ? b.snoc(a[0]!) : word(n, b) + oneChar(n, a[0]!);
 }, 2);
 
-fn("list", (_, a) => [...a], 2, 0, MANY);
-fn("sentence se", (_, a) => a.flatMap((v) => (isList(v) ? v : [v])), 2, 0, MANY);
+fn("list", (_, a) => LogoList.of(a), 2, 0, MANY);
+fn(
+  "sentence se",
+  (_, a) => {
+    // SE of one list and words is common (se :l "x); the list's items are
+    // all that's copied, and lists stay shared as in UCBLogo.
+    const out: Datum[] = [];
+    for (const v of a) {
+      if (isList(v)) for (const x of v) out.push(x);
+      else out.push(v);
+    }
+    return LogoList.adopt(out);
+  },
+  2, 0, MANY,
+);
 fn("word", (_, a, n) => a.map((v) => word(n, v)).join(""), 2, 0, MANY);
 fn(
   "combine",
   (_, a, n) => {
     const b = a[1]!;
-    return isList(b) ? [a[0]!, ...b] : word(n, a[0]!) + word(n, b);
+    return isList(b) ? b.cons(a[0]!) : word(n, a[0]!) + word(n, b);
   },
   2,
 );
@@ -410,7 +423,7 @@ fn(
   "reverse",
   (_, a, n) => {
     const v = a[0]!;
-    return isList(v) ? [...v].reverse() : [...word(n, v)].reverse().join("");
+    return isList(v) ? LogoList.adopt(v.toArray().reverse()) : [...word(n, v)].reverse().join("");
   },
   1,
 );
@@ -419,8 +432,9 @@ fn(
   (_, a, n) => {
     const [x, c] = [a[0]!, a[1]!];
     if (isList(c)) {
-      const i = c.findIndex((y) => equal(x, y));
-      return i < 0 ? [] : c.slice(i);
+      let rest = c; // BUTFIRSTs share c's items: O(n), no copy
+      while (rest.length > 0 && !equal(x, rest.at(0)!)) rest = rest.rest();
+      return rest;
     }
     const s = word(n, c);
     const i = isWord(x) ? lower(s).indexOf(lower(wordText(x))) : -1;
@@ -432,18 +446,43 @@ fn(
   "remove",
   (_, a, n) => {
     const [x, c] = [a[0]!, a[1]!];
-    if (isList(c)) return c.filter((y) => !equal(x, y));
+    if (isList(c)) return LogoList.adopt(c.toArray().filter((y) => !equal(x, y)));
     return [...word(n, c)].filter((ch) => !equal(x, ch)).join("");
   },
   2,
 );
+/**
+ * REMDUP: of equal members, the rightmost stays. Words are kept by a key
+ * that's equal exactly when EQUALP is (the number, else the lowercase
+ * text: a numeric word only ever equals another numeric one), so words
+ * are O(n); lists and arrays are compared with EQUALP against the lists
+ * and arrays (and NaN, equal to nothing) kept so far.
+ */
+function remdup<T extends Datum>(xs: readonly T[]): T[] {
+  const words = new Set<string>();
+  const others: Datum[] = [];
+  const kept: T[] = [];
+  for (let i = xs.length - 1; i >= 0; i--) {
+    const x = xs[i]!;
+    const k = isWord(x) ? toNumber(x) : undefined;
+    if (isWord(x) && !Number.isNaN(k)) {
+      const key = k !== undefined ? `n${k}` : `w${lower(wordText(x))}`;
+      if (words.has(key)) continue;
+      words.add(key);
+    } else {
+      if (others.some((y) => equal(x, y))) continue;
+      others.push(x);
+    }
+    kept.push(x);
+  }
+  return kept.reverse();
+}
+
 fn(
   "remdup",
   (_, a, n) => {
     const v = a[0]!;
-    // Of equal members, the rightmost stays.
-    const keep = <T extends Datum>(xs: readonly T[]): T[] => xs.filter((x, i) => !xs.slice(i + 1).some((y) => equal(x, y)));
-    return isList(v) ? keep(v) : keep([...word(n, v)]).join("");
+    return isList(v) ? LogoList.adopt(remdup(v.toArray())) : remdup([...word(n, v)]).join("");
   },
   1,
 );
@@ -451,7 +490,7 @@ fn(
   "pick",
   (_, a, n) => {
     const v = a[0]!;
-    const items: readonly Datum[] = isList(v) ? v : [...word(n, v)];
+    const items: readonly Datum[] = isList(v) ? v.toArray() : [...word(n, v)];
     if (items.length === 0) throw bad(n, v);
     return items[Math.floor(Math.random() * items.length)]!;
   },
@@ -488,12 +527,12 @@ fn(
   (_, a, n) => {
     const size = int(n, a[0]!);
     if (size < 0 || size > MAX_BUILD) throw bad(n, a[0]!);
-    return new LogoArray(Array.from({ length: size }, () => []), a.length > 1 ? int(n, a[1]!) : 1);
+    return new LogoArray(Array.from({ length: size }, () => LogoList.EMPTY), a.length > 1 ? int(n, a[1]!) : 1);
   },
   1, 1, 2,
 );
-fn("listtoarray", (_, a, n) => new LogoArray([...list(n, a[0]!)], a.length > 1 ? int(n, a[1]!) : 1), 1, 1, 2);
-fn("arraytolist", (_, a, n) => [...array(n, a[0]!).items], 1);
+fn("listtoarray", (_, a, n) => new LogoArray(list(n, a[0]!).toArray(), a.length > 1 ? int(n, a[1]!) : 1), 1, 1, 2);
+fn("arraytolist", (_, a, n) => LogoList.of(array(n, a[0]!).items), 1);
 
 /**
  * Whether `arr` can be reached from `v`. SETITEM is the only way to change
@@ -562,18 +601,18 @@ function stack(vm: Interpreter, n: string, v: Datum): [string, LogoList] {
 }
 fn("push", (vm, a, n) => {
   const [name, s] = stack(vm, n, a[0]!);
-  vm.setVar(name, [a[1]!, ...s]);
+  vm.setVar(name, s.cons(a[1]!));
 }, 2);
 fn("queue", (vm, a, n) => {
   const [name, s] = stack(vm, n, a[0]!);
-  vm.setVar(name, [...s, a[1]!]);
+  vm.setVar(name, s.snoc(a[1]!));
 }, 2);
 for (const op of ["pop", "dequeue"]) {
   fn(op, (vm, a, n) => {
     const [name, s] = stack(vm, n, a[0]!);
     if (s.length === 0) throw bad(n, a[0]!);
-    vm.setVar(name, s.slice(1));
-    return s[0]!;
+    vm.setVar(name, s.rest());
+    return s.at(0)!;
   }, 1);
 }
 
@@ -677,8 +716,8 @@ control(
     const ctl = list(n, a[0]!);
     const body = list(n, a[1]!);
     if (ctl.length < 3 || ctl.length > 4) throw bad(n, ctl);
-    const name = varName(n, ctl[0]!);
-    const members = ctl.slice(1);
+    const name = varName(n, ctl.at(0)!);
+    const members = ctl.rest();
     const vals: number[] = [];
     let awaiting = false;
     let v = 0;
@@ -693,7 +732,7 @@ control(
             vals.push(num(n, got));
           }
           while (vals.length < members.length) {
-            const m = members[vals.length]!;
+            const m = members.at(vals.length)!;
             const x = toNumber(m);
             if (x === undefined) {
               awaiting = true;
@@ -728,9 +767,9 @@ control(
   (vm, a, n) => {
     for (const c of list(n, a[1]!)) {
       const clause = list(n, c);
-      const head = clause[0];
+      const head = clause.at(0);
       if (isElse(head) || (head !== undefined && isList(head) && head.some((x) => equal(a[0]!, x)))) {
-        vm.runList(restOf(clause), n);
+        vm.runList(clause.rest(), n);
         return;
       }
     }
@@ -748,20 +787,20 @@ control(
     vm.loop(n, (got) => {
       if (k >= 0) {
         if (got === undefined) throw vm.noValue(n);
-        if (bool(n, got)) return { tail: restOf(clauses[k]!) };
+        if (bool(n, got)) return { tail: clauses[k]!.rest() };
       }
       const clause = clauses[++k];
       if (clause === undefined) return null;
-      const head = clause[0];
+      const head = clause.at(0);
       if (head === undefined) throw bad(n, clause);
-      if (isElse(head)) return { tail: restOf(clause) };
+      if (isElse(head)) return { tail: clause.rest() };
       return { run: runnable(head, n), expr: true };
     });
   },
   1,
 );
 
-control("apply", (vm, a, n) => vm.apply(a[0]!, list(n, a[1]!), n), 2);
+control("apply", (vm, a, n) => vm.apply(a[0]!, list(n, a[1]!).toArray(), n), 2);
 control("invoke", (vm, a, n) => vm.apply(a[0]!, a.slice(1), n), 2, 1, MANY);
 fn("?", (vm, a, n) => vm.slot(a.length > 0 ? int(n, a[0]!) : 1), 0, 0, 1);
 
