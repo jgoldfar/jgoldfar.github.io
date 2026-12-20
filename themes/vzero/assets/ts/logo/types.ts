@@ -45,6 +45,7 @@ export class LogoError extends Error {
 
 /** UCBLogo's error codes, for the errors this interpreter raises. */
 export const E = {
+  OUT_OF_SPACE: 1,
   STACK_OVERFLOW: 2,
   TURTLE_BOUNDS: 3,
   DIDNT_OUTPUT: 5,
@@ -57,7 +58,6 @@ export const E = {
   UNEXPECTED_PAREN: 12,
   DONT_KNOW: 13,
   NO_CATCH: 14,
-  ALREADY_DEFINED: 15,
   THROW_ERROR: 21,
   IS_PRIMITIVE: 22,
   TO_IN_PROC: 23,
@@ -67,3 +67,11 @@ export const E = {
   STOP_OUTSIDE_PROC: 31,
   APPLY_BAD: 32,
 } as const;
+
+/**
+ * The most items (or characters) a primitive builds in one go from a
+ * number it's given (ISEQ, RSEQ, ARRAY, FORM's width). One instruction runs
+ * to completion, so without a cap a typo like `iseq 1 1e9` would freeze the
+ * page before Stop could act. A deviation: UCBLogo has no such cap.
+ */
+export const MAX_BUILD = 1_000_000;

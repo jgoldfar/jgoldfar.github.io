@@ -15,7 +15,8 @@
  *    subtract.
  *  - Precedence, loosest first: comparisons, + -, * /, unary minus.
  *  - A procedure takes its default number of inputs; inside parentheses,
- *    as many as precede the ")" (within its min..max).
+ *    as many as precede the ")", up to its maximum, after which infix
+ *    operators apply to its output: (sum 1 2 3), (xcor + 1).
  */
 import { isNumeric } from "./format.ts";
 import { PRIMS, type Prim } from "./primitives.ts";
@@ -62,6 +63,8 @@ type Token =
 const END: Instr = { op: "end" };
 const INFIX = "+-*/=<>";
 const EXPONENT = /^(?:\d+\.?\d*|\.\d+)e$/i;
+/** ?2 is short for (? 2). */
+const SLOT = /^\?(\d+)$/;
 /**
  * UCBLogo special forms whose last input may be left off when nothing
  * follows on the line: `help` alone, or `help "fd`.
@@ -96,6 +99,18 @@ export function compile(list: LogoList, mode: Mode, ws: Workspace): Instr[] {
   parser.instructions(mode);
   entry[mode] = parser.code;
   return parser.code;
+}
+
+/**
+ * Whether `name`, written plainly (no bars), parses back as a call to the
+ * procedure of that name. TO and DEFINE refuse other names, which could
+ * never be called: `a+b` (split at the "+"), `(a)`, `"a`, `:a`, `?2`.
+ */
+export function callable(name: string): boolean {
+  const out: Token[] = [];
+  splitWord(name, out);
+  const t = out[0];
+  return out.length === 1 && t !== undefined && t.t === "word" && t.s === name && !SLOT.test(name);
 }
 
 function tokenize(list: LogoList): Token[] {
@@ -169,6 +184,8 @@ function splitWord(w: string, out: Token[]): void {
 class Parser {
   readonly code: Instr[] = [];
   private i = 0;
+  /** How many parentheses are open around the current token. */
+  private depth = 0;
 
   constructor(
     private readonly toks: readonly Token[],
@@ -194,6 +211,12 @@ class Parser {
       return;
     }
     this.binary(level + 1);
+    this.operators(level);
+  }
+
+  /** The operators of one level after a left operand already parsed. */
+  private operators(level: number): void {
+    const ops = LEVELS[level]!;
     for (;;) {
       const t = this.toks[this.i];
       if (!t || t.t !== "op" || !Object.hasOwn(ops, t.s)) return;
@@ -247,12 +270,16 @@ class Parser {
 
   private paren(): void {
     const t = this.toks[this.i];
+    this.depth++;
     if (t && t.t === "word") {
       this.i++;
       this.procedure(t.s, true);
+      // (f + 1): what follows a procedure's last input applies to its output.
+      for (let level = LEVELS.length - 1; level >= 0; level--) this.operators(level);
     } else {
       this.expr();
     }
+    this.depth--;
     const c = this.toks[this.i++];
     if (!c) throw new LogoError("')' not found", E.PAREN_NOT_FOUND);
     if (c.t !== "close") throw new LogoError("too much inside ()'s", E.TOO_MUCH_IN_PARENS);
@@ -261,7 +288,7 @@ class Parser {
   private procedure(name: string, parens: boolean): void {
     const key = name.toLowerCase();
     if (key === "to") throw new LogoError("to can only be used at the top level", E.TO_IN_PROC);
-    const slot = /^\?(\d+)$/.exec(key);
+    const slot = SLOT.exec(key);
     if (slot) {
       // ?2 is short for (? 2): input 2 of an explicit-slot template.
       this.code.push({ op: "const", v: Number(slot[1]) });
@@ -272,15 +299,16 @@ class Parser {
     if (!arity) throw new LogoError(`I don't know how to ${name}`, E.DONT_KNOW);
     let n = 0;
     if (parens) {
-      while (this.i < this.toks.length && this.toks[this.i]!.t !== "close") {
+      while (n < arity.max && this.i < this.toks.length && this.toks[this.i]!.t !== "close") {
         this.expr();
         n++;
       }
       if (n < arity.min) throw new LogoError(`not enough inputs to ${name}`, E.NOT_ENOUGH_INPUTS);
-      if (n > arity.max) throw new LogoError("too much inside ()'s", E.TOO_MUCH_IN_PARENS);
     } else {
       for (; n < arity.dflt; n++) {
         const next = this.toks[this.i];
+        // A ")" ends the inputs only inside parentheses; else none matches it.
+        if (next?.t === "close" && this.depth === 0) throw new LogoError("unexpected ')'", E.UNEXPECTED_PAREN);
         if (!next || next.t === "close") {
           if (n >= arity.min && TRAILING_OPTIONAL.has(key)) break;
           throw new LogoError(`not enough inputs to ${name}`, E.NOT_ENOUGH_INPUTS);

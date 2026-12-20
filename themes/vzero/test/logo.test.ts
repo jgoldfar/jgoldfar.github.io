@@ -11,8 +11,9 @@ import { Interpreter, type StepResult } from "../assets/ts/logo/interpreter.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { SUMMARY, SUMMARY_TOPICS, type Docs } from "../assets/ts/logo/help.ts";
 import { PRIMS, type Prim } from "../assets/ts/logo/primitives.ts";
-import { incomplete, read } from "../assets/ts/logo/reader.ts";
+import { incomplete, read, restOf } from "../assets/ts/logo/reader.ts";
 import { LogoArray } from "../assets/ts/logo/types.ts";
+import { jslogoCases } from "./jslogo-cases.ts";
 
 let passed = 0;
 let failed = 0;
@@ -228,6 +229,7 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   ["too much inside parentheses", "print (3 4)", ["! too much inside ()'s"]],
   ["unexpected ]", "print 3]", ["! unexpected ']'"]],
   ["unexpected )", "print 3)", ["! unexpected ')'"]],
+  ["unexpected ) where an input should be", "print sum 1 )", ["! unexpected ')'"]],
   ["unused value", "3", ["! You don't say what to do with 3"]],
   ["unused list", "[a b]", ["! You don't say what to do with [a b]"]],
   ["extra input", "print sum 1 2 3", ["3", "! You don't say what to do with 3"]],
@@ -333,7 +335,7 @@ const phase2: readonly (readonly [string, string, readonly string[]])[] = [
   ["array primitive", 'make "a (array 3 0)\nsetitem 0 :a 5\nshow :a', ["{5 [] []}@0"]],
   ["list to array and back", "show listtoarray [1 2]\nshow arraytolist {1 2}", ["{1 2}", "[1 2]"]],
   ["arrays equal only themselves", 'print equalp {a} {a}\nmake "a {a}\nprint equalp :a :a', ["false", "true"]],
-  ["array predicates", "print count {a b c}\nprint arrayp {}\nprint emptyp {}", ["3", "true", "true"]],
+  ["array predicates", "print count {a b c}\nprint arrayp {}\nprint emptyp {}", ["3", "true", "false"]],
   ["setitem out of range", "setitem 4 {a b} 1", ["! setitem doesn't like 4 as input"]],
 
   // Loops
@@ -466,6 +468,92 @@ const phase2: readonly (readonly [string, string, readonly string[]])[] = [
 
 for (const [name, src, expected] of phase2) check(name, transcript(src), expected);
 
+// Hardening (ROADMAP.md, Phase 2) -------------------------------------------
+
+const hardening: readonly (readonly [string, string, readonly string[]])[] = [
+  // Nothing builds more than MAX_BUILD items in one instruction.
+  ["iseq cap", "show iseq 1 1e9", ["! iseq doesn't like 1000000000 as input"]],
+  ["iseq past safe integers", "show iseq 1e17 1e17", ["! iseq doesn't like 100000000000000000 as input"]],
+  ["iseq at the cap", "print count iseq 1 1000000", ["1000000"]],
+  ["rseq cap", "show rseq 0 1 2000000", ["! rseq doesn't like 2000000 as input"]],
+  ["array cap", 'make "a array 2000000', ["! array doesn't like 2000000 as input"]],
+  ["form width cap", "print form 1 2000000 2", ["! form doesn't like 2000000 as input"]],
+
+  // No circular arrays.
+  ["setitem refuses the array itself", 'make "a array 1\nsetitem 1 :a :a', ["! setitem doesn't like {[]} as input"]],
+  [
+    "setitem refuses a value containing the array",
+    'make "a array 1\nmake "b array 1\nsetitem 1 :b (list 1 :a)\nsetitem 1 :a :b',
+    ["! setitem doesn't like {[1 {[]}]} as input"],
+  ],
+  ["setitem allows sharing", 'make "a {x}\nmake "b array 2\nsetitem 1 :b :a\nsetitem 2 :b :a\nshow :b', ["{{x} {x}}"]],
+  [
+    "setitem searches shared lists once",
+    'make "x [a]\nrepeat 40 [make "x list :x :x]\nsetitem 1 array 1 :x\nprint "ok',
+    ["ok"],
+  ],
+
+  // The engine's limits are Logo errors.
+  ["printing too deep a list", 'make "x []\nrepeat 100000 [make "x (list :x)]\nshow :x', ["! Stack overflow"]],
+  [
+    "engine limits can be caught",
+    'make "x []\nrepeat 100000 [make "x (list :x)]\ncatch "error [show :x]\nprint item 1 error',
+    ["2"],
+  ],
+
+  // Calls parsed before a redefinition.
+  [
+    "redefined with more inputs",
+    'make "b "oops\nto f :a\nend\nrepeat 2 [f 1 define "f [[a b] [print :b]]]',
+    ["~ f defined", "! not enough inputs to f"],
+  ],
+  ["redefined with fewer inputs", "to g :a :b\nend\nrepeat 2 [g 1 2 define \"g [[a] []]]", ["~ g defined", "! too many inputs to g"]],
+
+  // Names a call can't reach.
+  ["to refuses an infix name", "to a+b", ["! to doesn't like a+b as input"]],
+  ["to refuses a quoted name", 'to "f', ['! to doesn\'t like "f as input']],
+  ["to refuses a slot name", "to ?1", ["! to doesn't like ?1 as input"]],
+  ["to refuses end", "to end", ["! to doesn't like end as input"]],
+  ["define refuses to", 'define "to [[] []]', ["! define doesn't like to as input"]],
+  ["dotted names are fine", "to my.shape\nend\nmy.shape", ["~ my.shape defined"]],
+
+  // Clause bodies keep their bars (and their identity, for the parse cache).
+  ["case keeps bars", 'case 1 [[[1] print "|(a)|]]', ["(a)"]],
+  ["cond keeps bars", 'cond [[["true] print "|(b)|]]', ["(b)"]],
+];
+
+for (const [name, src, expected] of hardening) check(name, transcript(src), expected);
+
+// Adapted from jslogo (Apache-2.0; notice and changes in jslogo-cases.ts).
+for (const [name, src, expected] of jslogoCases) check(`jslogo: ${name}`, transcript(src), expected);
+
+{
+  const l = read("a |b c| d");
+  check("restOf is the same list each time", restOf(l) === restOf(l), true);
+}
+
+// TYPE prints a long unfinished line, and so pauses for the screen.
+check("type splits a long line", transcript('repeat 5000 [type "a]').map((l) => l.length), [4096, 904]);
+{
+  const { vm } = session(10);
+  vm.submitLine('forever [type "a]');
+  check("endless type pauses for the screen", vm.step(performance.now() + 1000), "paused");
+  vm.halt();
+}
+
+// A primitive that leaves the wrong number of values is caught at once.
+{
+  PRIMS.set("unbalanced", { min: 0, dflt: 0, max: 0, fn: null, control: () => {} });
+  const consoleError = console.error;
+  console.error = () => {};
+  try {
+    check("stack contract is checked", transcript("unbalanced"), ["! Logo hit an internal error (details in the browser console)"]);
+  } finally {
+    console.error = consoleError;
+    PRIMS.delete("unbalanced");
+  }
+}
+
 // load(): lines echoed as if typed; stops at the first error.
 check(
   "load runs a program line by line",
@@ -510,6 +598,11 @@ check("help on a topic", transcript('help "procedures', withDocs).slice(0, 2), [
 check("help alone prints the summary", transcript("help").length, SUMMARY.length);
 check("help then another instruction", transcript('help "fd print 1', withDocs).slice(-1), ["1"]);
 check("help on something unknown", transcript('help "nosuch', withDocs), ["~ No help available on nosuch"]);
+check(
+  "help ignores names every object has",
+  ["constructor", "__proto__", "toString"].flatMap((t) => transcript(`help "${t}`, withDocs)),
+  ["~ No help available on constructor", "~ No help available on __proto__", "~ No help available on toString"],
+);
 check("help on your procedure", transcript('to sq :n\nend\nhelp "sq', withDocs), [
   "~ sq defined",
   "~ to sq :n",

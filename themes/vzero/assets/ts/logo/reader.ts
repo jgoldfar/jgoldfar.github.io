@@ -40,6 +40,29 @@ export function literalAt(list: LogoList, i: number): boolean | undefined {
   return literals.get(list)?.get(i);
 }
 
+const rests = new WeakMap<LogoList, LogoList>();
+
+/**
+ * `list` without its first item, for lists that will be run (a CASE or
+ * COND clause's instructions, an APPLY template's body). The same list
+ * each time, so the parser's cache (keyed by identity) hits, and with the
+ * bar/backslash marks moved along, so its words parse as written.
+ */
+export function restOf(list: LogoList): LogoList {
+  let rest = rests.get(list);
+  if (rest === undefined) {
+    rest = list.slice(1);
+    const marks = literals.get(list);
+    if (marks) {
+      const moved = new Map<number, boolean>();
+      for (const [i, first] of marks) if (i > 0) moved.set(i - 1, first);
+      if (moved.size > 0) literals.set(rest, moved);
+    }
+    rests.set(list, rest);
+  }
+  return rest;
+}
+
 interface Open {
   readonly close: "]" | "}" | "";
   readonly items: Datum[];

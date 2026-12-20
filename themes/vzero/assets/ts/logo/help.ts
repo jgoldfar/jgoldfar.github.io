@@ -70,7 +70,8 @@ export function help(vm: Interpreter, prims: ReadonlyMap<string, Prim>, topic: s
   const prim = prims.get(key);
   const primary = prim ? namesOf(prims, prim)[0]! : key;
   for (const x of docs.topics) {
-    const entry = x.commands[primary];
+    // Own entries only: "constructor" and "__proto__" are on every object.
+    const entry = Object.hasOwn(x.commands, primary) ? x.commands[primary] : undefined;
     if (entry) {
       say(line(prims, primary, entry));
       say(`(help "${x.name} lists the others in ${x.title.toLowerCase()}.)`);

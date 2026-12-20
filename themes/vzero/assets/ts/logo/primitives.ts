@@ -12,11 +12,11 @@
  * Inputs arrive evaluated; errors use UCBLogo's wording, naming the
  * primitive as it was called.
  */
-import { printForm, showForm, toNumber, wordText } from "./format.ts";
+import { badInput as bad, printForm, showForm, toNumber, wordText } from "./format.ts";
 import { help } from "./help.ts";
 import type { Interpreter } from "./interpreter.ts";
-import { read } from "./reader.ts";
-import { E, isArray, isList, isWord, LogoArray, LogoError, type Datum, type LogoList } from "./types.ts";
+import { read, restOf } from "./reader.ts";
+import { isArray, isList, isWord, LogoArray, MAX_BUILD, type Datum, type LogoList } from "./types.ts";
 
 type Args = readonly Datum[];
 type Fn = (vm: Interpreter, args: Args, name: string) => Datum | void;
@@ -44,10 +44,6 @@ function control(names: string, c: Control, dflt: number, min = dflt, max = dflt
 }
 
 // Input checks ------------------------------------------------------------
-
-function bad(name: string, v: Datum): LogoError {
-  return new LogoError(`${name} doesn't like ${showForm(v)} as input`, E.BAD_INPUT);
-}
 
 function num(name: string, v: Datum): number {
   const n = toNumber(v);
@@ -253,6 +249,9 @@ fn(
   (_, a, n) => {
     const from = int(n, a[0]!);
     const to = int(n, a[1]!);
+    // Past 2^53, i + 1 === i and the loop below would never end.
+    if (!Number.isSafeInteger(from)) throw bad(n, a[0]!);
+    if (!Number.isSafeInteger(to) || Math.abs(to - from) >= MAX_BUILD) throw bad(n, a[1]!);
     const step = to >= from ? 1 : -1;
     const out: number[] = [];
     for (let i = from; step > 0 ? i <= to : i >= to; i += step) out.push(i);
@@ -266,7 +265,7 @@ fn(
     const from = num(n, a[0]!);
     const to = num(n, a[1]!);
     const k = int(n, a[2]!);
-    if (k < 1) throw bad(n, a[2]!);
+    if (k < 1 || k > MAX_BUILD) throw bad(n, a[2]!);
     if (k === 1) return [from];
     return Array.from({ length: k }, (_, i) => from + ((to - from) * i) / (k - 1));
   },
@@ -276,6 +275,7 @@ fn(
   "form",
   (_, a, n) => {
     const width = int(n, a[1]!);
+    if (width > MAX_BUILD) throw bad(n, a[1]!);
     const places = int(n, a[2]!);
     if (places < 0 || places > 100) throw bad(n, a[2]!);
     return num(n, a[0]!).toFixed(places).padStart(width);
@@ -299,7 +299,8 @@ fn(
   "emptyp empty?",
   (_, a) => {
     const v = a[0]!;
-    return tf(isList(v) ? v.length === 0 : isArray(v) ? v.items.length === 0 : wordText(v) === "");
+    // UCBLogo: the empty word or the empty list; an array never is.
+    return tf(isList(v) ? v.length === 0 : isWord(v) && wordText(v) === "");
   },
   1,
 );
@@ -376,8 +377,24 @@ fn(
   },
   1,
 );
-fn("fput", (_, a, n) => [a[0]!, ...list(n, a[1]!)], 2);
-fn("lput", (_, a, n) => [...list(n, a[1]!), a[0]!], 2);
+/**
+ * FPUT and LPUT: a list with one more member, or (UCBLogo) on a word, the
+ * word with one more character, which the first input must be.
+ */
+function oneChar(name: string, v: Datum): string {
+  const s = word(name, v);
+  if (s.length !== 1) throw bad(name, v);
+  return s;
+}
+fn("fput", (_, a, n) => {
+  const b = a[1]!;
+  return isList(b) ? [a[0]!, ...b] : oneChar(n, a[0]!) + word(n, b);
+}, 2);
+fn("lput", (_, a, n) => {
+  const b = a[1]!;
+  return isList(b) ? [...b, a[0]!] : word(n, b) + oneChar(n, a[0]!);
+}, 2);
+
 fn("list", (_, a) => [...a], 2, 0, MANY);
 fn("sentence se", (_, a) => a.flatMap((v) => (isList(v) ? v : [v])), 2, 0, MANY);
 fn("word", (_, a, n) => a.map((v) => word(n, v)).join(""), 2, 0, MANY);
@@ -470,13 +487,33 @@ fn(
   "array",
   (_, a, n) => {
     const size = int(n, a[0]!);
-    if (size < 0) throw bad(n, a[0]!);
+    if (size < 0 || size > MAX_BUILD) throw bad(n, a[0]!);
     return new LogoArray(Array.from({ length: size }, () => []), a.length > 1 ? int(n, a[1]!) : 1);
   },
   1, 1, 2,
 );
 fn("listtoarray", (_, a, n) => new LogoArray([...list(n, a[0]!)], a.length > 1 ? int(n, a[1]!) : 1), 1, 1, 2);
 fn("arraytolist", (_, a, n) => [...array(n, a[0]!).items], 1);
+
+/**
+ * Whether `arr` can be reached from `v`. SETITEM is the only way to change
+ * an array, so refusing such a value there means no data is ever circular
+ * (SHOW and EQUALP would never finish). Each list and array is searched
+ * once, as lists can share parts: `make "x list :x :x` thirty times is a
+ * billion items to SHOW but only thirty lists here.
+ */
+function contains(v: Datum, arr: LogoArray): boolean {
+  const seen = new Set<object>();
+  const todo: Datum[] = [v];
+  for (let d = todo.pop(); d !== undefined; d = todo.pop()) {
+    if (d === arr) return true;
+    if (isWord(d) || seen.has(d)) continue;
+    seen.add(d);
+    for (const x of isList(d) ? d : d.items) if (!isWord(x)) todo.push(x);
+  }
+  return false;
+}
+
 fn(
   "setitem",
   (_, a, n) => {
@@ -484,6 +521,8 @@ fn(
     const arr = array(n, a[1]!);
     const k = i - arr.origin;
     if (k < 0 || k >= arr.items.length) throw bad(n, a[0]!);
+    // UCBLogo: "ensures that the resulting array is not circular".
+    if (contains(a[2]!, arr)) throw bad(n, a[2]!);
     arr.items[k] = a[2]!;
   },
   3,
@@ -691,7 +730,7 @@ control(
       const clause = list(n, c);
       const head = clause[0];
       if (isElse(head) || (head !== undefined && isList(head) && head.some((x) => equal(a[0]!, x)))) {
-        vm.runList(clause.slice(1), n);
+        vm.runList(restOf(clause), n);
         return;
       }
     }
@@ -709,13 +748,13 @@ control(
     vm.loop(n, (got) => {
       if (k >= 0) {
         if (got === undefined) throw vm.noValue(n);
-        if (bool(n, got)) return { tail: clauses[k]!.slice(1) };
+        if (bool(n, got)) return { tail: restOf(clauses[k]!) };
       }
       const clause = clauses[++k];
       if (clause === undefined) return null;
       const head = clause[0];
       if (head === undefined) throw bad(n, clause);
-      if (isElse(head)) return { tail: clause.slice(1) };
+      if (isElse(head)) return { tail: restOf(clause) };
       return { run: runnable(head, n), expr: true };
     });
   },

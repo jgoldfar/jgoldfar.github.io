@@ -28,10 +28,10 @@
  */
 import type { DrawEvent, EventQueue, PrintKind } from "./events.ts";
 import type { DocsState } from "./help.ts";
-import { printForm, showForm } from "./format.ts";
-import { compile, type Arity, type CallInstr, type Instr, type Workspace } from "./parser.ts";
+import { badInput, printForm, showForm } from "./format.ts";
+import { callable, compile, type Arity, type CallInstr, type Instr, type Workspace } from "./parser.ts";
 import { PRIMS } from "./primitives.ts";
-import { incomplete, read } from "./reader.ts";
+import { incomplete, read, restOf } from "./reader.ts";
 import { Turtle } from "./turtle.ts";
 import { E, isList, isWord, LogoError, type Datum, type LogoList } from "./types.ts";
 
@@ -101,6 +101,13 @@ const LOOP = 4; // a loop with a driver (WHILE, FOR, COND...)
 const CATCH = 5; // CATCH: like LIST, and THROW (or an error) unwinds to it
 type Kind = typeof TOP | typeof PROC | typeof LIST | typeof REPEAT | typeof LOOP | typeof CATCH;
 
+/**
+ * One class for every kind, each using some of the fields, on purpose: the
+ * hot loop in step() then sees a single object shape, which JS engines
+ * optimise best. A discriminated union of classes would type-check more
+ * tightly but make that loop polymorphic. `base` is the value-stack height
+ * when the frame started; each instruction leaves exactly one slot above it.
+ */
 class Frame {
   pc = 0;
   // PROC
@@ -140,6 +147,8 @@ class Frame {
 }
 
 const MAX_DEPTH = 100_000;
+/** TYPE's longest unfinished line, in characters. */
+const MAX_LINE = 4096;
 const NO_ARGS: readonly Datum[] = [];
 
 export class Interpreter implements Workspace {
@@ -220,7 +229,7 @@ export class Interpreter implements Workspace {
       }
     } catch (e) {
       this.queued = [];
-      this.report(e);
+      this.report(fromEngine(e));
     }
   }
 
@@ -240,11 +249,12 @@ export class Interpreter implements Workspace {
     this.def = { name: name as string, key, title: line, lines: [] };
   }
 
+  /** A name for TO or DEFINE: one a plain call can reach, and not a primitive's. */
   private checkName(caller: string, name: Datum): string {
-    if (typeof name !== "string" || name === "" || /^-?[\d.]/.test(name)) {
-      throw new LogoError(`${caller} doesn't like ${showForm(name)} as input`, E.BAD_INPUT);
-    }
+    if (typeof name !== "string" || /^-?[\d.]/.test(name) || !callable(name)) throw badInput(caller, name);
     const key = name.toLowerCase();
+    // "to" can't be called; a procedure "end" would end every TO after it.
+    if (key === "to" || key === "end") throw badInput(caller, name);
     if (PRIMS.has(key)) throw new LogoError(`${key} is a primitive`, E.IS_PRIMITIVE);
     return key;
   }
@@ -271,10 +281,10 @@ export class Interpreter implements Workspace {
   define(name: Datum, text: LogoList): void {
     const key = this.checkName("define", name);
     const inputs = text[0];
-    if (inputs === undefined || !isList(inputs)) throw new LogoError(`define doesn't like ${showForm(text)} as input`, E.BAD_INPUT);
+    if (inputs === undefined || !isList(inputs)) throw badInput("define", text);
     const lines = text.slice(1);
     for (const l of lines) {
-      if (!isList(l)) throw new LogoError(`define doesn't like ${showForm(text)} as input`, E.BAD_INPUT);
+      if (!isList(l)) throw badInput("define", text);
     }
     this.install(name as string, key, parseParams("define", inputs, false), lines as LogoList[]);
   }
@@ -282,7 +292,7 @@ export class Interpreter implements Workspace {
   /** TEXT: the inverse of DEFINE. */
   text(name: string): LogoList {
     const p = this.procs.get(name.toLowerCase());
-    if (!p) throw new LogoError(`text doesn't like ${name} as input`, E.BAD_INPUT);
+    if (!p) throw badInput("text", name);
     const inputs: Datum[] = [...p.required, ...p.optional.map((o) => [o.name, ...o.dflt])];
     if (p.rest !== null) inputs.push([p.rest]);
     if (p.arity.dflt !== p.required.length) inputs.push(p.arity.dflt);
@@ -344,6 +354,11 @@ export class Interpreter implements Workspace {
               this.call(ins);
               break;
             case "end": {
+              // The contract every primitive keeps (primitives.ts): one
+              // slot per instruction. A break here is an interpreter bug.
+              if (this.stack.length !== f.base + 1) {
+                throw new Error(`value stack: ${this.stack.length} slots at the end of an instruction, expected ${f.base + 1}`);
+              }
               const v = this.stack.pop();
               if (v !== NOTHING && v !== undefined) {
                 throw new LogoError(`You don't say what to do with ${showForm(v)}`, E.DONT_SAY);
@@ -353,7 +368,8 @@ export class Interpreter implements Workspace {
           }
         }
         return "idle";
-      } catch (e) {
+      } catch (thrown) {
+        const e = fromEngine(thrown);
         if (!this.caught(e)) {
           this.report(e);
           this.frames = [];
@@ -428,6 +444,10 @@ export class Interpreter implements Workspace {
   }
 
   private enter(proc: Procedure, args: readonly Datum[]): void {
+    // The call was parsed with the arity the procedure had then; a DEFINE
+    // or TO since (a REPEAT body is parsed once) may have changed it.
+    if (args.length < proc.arity.min) throw new LogoError(`not enough inputs to ${proc.name}`, E.NOT_ENOUGH_INPUTS);
+    if (args.length > proc.arity.max) throw new LogoError(`too many inputs to ${proc.name}`, E.TOO_MUCH_IN_PARENS);
     const caller = this.top();
     let parent = caller.scope;
     let base = this.stack.length;
@@ -614,9 +634,14 @@ export class Interpreter implements Workspace {
     this.host.events.push({ t: "print", text, kind });
   }
 
-  /** TYPE: text without ending the line. */
+  /**
+   * TYPE: text without ending the line. Past MAX_LINE characters the line
+   * is printed anyway, so `forever [type "a]` makes events (and pauses for
+   * the screen like any output) instead of growing a string without end.
+   */
   type(text: string): void {
     this.lineBuffer += text;
+    if (this.lineBuffer.length >= MAX_LINE) this.print("");
   }
 
   private flushLine(): void {
@@ -794,14 +819,12 @@ export class Interpreter implements Workspace {
       this.call({ op: "call", name, argc: args.length, prim: PRIMS.get(name) });
       return;
     }
-    if (!isList(template)) throw new LogoError(`${label} doesn't like ${showForm(template)} as input`, E.APPLY_BAD);
+    if (!isList(template)) throw badInput(label, template, E.APPLY_BAD);
     const head = template[0];
     if (head !== undefined && isList(head)) {
-      const body = template.slice(1);
+      const body = restOf(template);
       if (body.length > 0 && body.every(isList)) {
         const proc = makeProcedure(label, "template", parseParams(label, head, false), body as LogoList[]);
-        if (args.length < proc.arity.min) throw new LogoError("not enough inputs to template", E.NOT_ENOUGH_INPUTS);
-        if (args.length > proc.arity.max) throw new LogoError("too many inputs to template", E.TOO_MUCH_IN_PARENS);
         this.enter(proc, args);
         return;
       }
@@ -822,7 +845,7 @@ export class Interpreter implements Workspace {
       const s = this.frames[i]!.slots;
       if (s) {
         const v = s[n - 1];
-        if (v === undefined) throw new LogoError(`? doesn't like ${n} as input`, E.BAD_INPUT);
+        if (v === undefined) throw badInput("?", n);
         return v;
       }
     }
@@ -864,6 +887,20 @@ export class Interpreter implements Workspace {
 
 const OUTPUT = PRIMS.get("output");
 
+/**
+ * The JS engine's own limits, reached by a Logo program (a word doubled
+ * until it's too long, a list nested too deep to print), as Logo errors
+ * that CATCH "ERROR can catch. Engines word these differently and Firefox
+ * uses InternalError, so only the kind of error is relied on. Anything
+ * else is left alone: it's an interpreter bug.
+ */
+function fromEngine(e: unknown): unknown {
+  if (!(e instanceof Error) || !(e instanceof RangeError || e.name === "InternalError")) return e;
+  return /stack|recursion/i.test(e.message)
+    ? new LogoError("Stack overflow", E.STACK_OVERFLOW)
+    : new LogoError("out of space", E.OUT_OF_SPACE);
+}
+
 function hides(params: readonly string[], scope: Scope): boolean {
   for (const name of scope.vars.keys()) if (!params.includes(name)) return false;
   return true;
@@ -881,7 +918,7 @@ function paramName(caller: string, d: Datum | undefined, colon = false): string 
     const name = colon ? (d.startsWith(":") ? d.slice(1) : "") : d.replace(/^:/, "");
     if (name !== "") return name.toLowerCase();
   }
-  throw new LogoError(`${caller} doesn't like ${d === undefined ? "[]" : showForm(d)} as input`, E.BAD_INPUT);
+  throw badInput(caller, d ?? []);
 }
 
 /**
@@ -892,9 +929,9 @@ function paramName(caller: string, d: Datum | undefined, colon = false): string 
 function parseParams(caller: string, items: LogoList, colons: boolean): Params {
   const p: Params = { required: [], optional: [], rest: null, dflt: undefined };
   for (const item of items) {
-    if (p.dflt !== undefined) throw new LogoError(`${caller} doesn't like ${showForm(item)} as input`, E.BAD_INPUT);
+    if (p.dflt !== undefined) throw badInput(caller, item);
     if (isList(item)) {
-      if (p.rest !== null) throw new LogoError(`${caller} doesn't like ${showForm(item)} as input`, E.BAD_INPUT);
+      if (p.rest !== null) throw badInput(caller, item);
       const name = paramName(caller, item[0], colons);
       if (item.length === 1) p.rest = name;
       else p.optional.push({ name, dflt: item.slice(1) });
@@ -902,7 +939,7 @@ function parseParams(caller: string, items: LogoList, colons: boolean): Params {
       p.dflt = Number(item);
     } else {
       if (p.optional.length > 0 || p.rest !== null) {
-        throw new LogoError(`${caller} doesn't like ${showForm(item)} as input`, E.BAD_INPUT);
+        throw badInput(caller, item);
       }
       p.required.push(paramName(caller, item, colons));
     }
@@ -914,7 +951,7 @@ function makeProcedure(caller: string, name: string, p: Params, lines: readonly 
   const nreq = p.required.length;
   const max = p.rest !== null ? Infinity : nreq + p.optional.length;
   const dflt = p.dflt ?? nreq;
-  if (dflt < nreq || dflt > max) throw new LogoError(`${caller} doesn't like ${dflt} as input`, E.BAD_INPUT);
+  if (dflt < nreq || dflt > max) throw badInput(caller, dflt);
   return {
     name,
     required: p.required,

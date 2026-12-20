@@ -1,5 +1,5 @@
 /** Numbers in words, and the printed forms of Logo data (UCBLogo style). */
-import { isArray, isList, type Datum, type Word } from "./types.ts";
+import { E, isArray, isList, LogoError, type Datum, type Word } from "./types.ts";
 
 const NUMERIC = /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
@@ -37,4 +37,9 @@ export function showForm(d: Datum): string {
   if (isList(d)) return `[${d.map(showForm).join(" ")}]`;
   if (isArray(d)) return `{${d.items.map(showForm).join(" ")}}${d.origin === 1 ? "" : `@${d.origin}`}`;
   return wordText(d);
+}
+
+/** UCBLogo's "fd doesn't like ten as input", naming the procedure as called. */
+export function badInput(name: string, v: Datum, code: number = E.BAD_INPUT): LogoError {
+  return new LogoError(`${name} doesn't like ${showForm(v)} as input`, code);
 }
