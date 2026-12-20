@@ -1,5 +1,5 @@
 /** Numbers in words, and the printed forms of Logo data (UCBLogo style). */
-import { isList, type Datum, type Word } from "./types.ts";
+import { isArray, isList, type Datum, type Word } from "./types.ts";
 
 const NUMERIC = /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
@@ -29,10 +29,12 @@ export function wordText(w: Word): string {
 
 /** PRINT form: a list without its outer brackets. */
 export function printForm(d: Datum): string {
-  return isList(d) ? d.map(showForm).join(" ") : wordText(d);
+  return isList(d) ? d.map(showForm).join(" ") : showForm(d);
 }
 
 /** SHOW form (and error messages): lists keep their brackets. */
 export function showForm(d: Datum): string {
-  return isList(d) ? `[${d.map(showForm).join(" ")}]` : wordText(d);
+  if (isList(d)) return `[${d.map(showForm).join(" ")}]`;
+  if (isArray(d)) return `{${d.items.map(showForm).join(" ")}}${d.origin === 1 ? "" : `@${d.origin}`}`;
+  return wordText(d);
 }

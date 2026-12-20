@@ -1,15 +1,18 @@
 /**
  * Logo interpreter tests (`make test`). Plain Node, no framework: each case
  * runs a program line by line, as typed at the prompt, and compares the
- * transcript. In expected transcripts, "! " marks an error and "~ " an
- * informational line (e.g. "square defined").
+ * transcript (see `printed` for its markers).
  *
  * Expected results follow UCBLogo 6.x (themes/vzero/ROADMAP.md); a case that
  * knowingly differs says so.
  */
 import { EventQueue, type DrawEvent } from "../assets/ts/logo/events.ts";
 import { Interpreter, type StepResult } from "../assets/ts/logo/interpreter.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { SUMMARY, SUMMARY_TOPICS, type Docs } from "../assets/ts/logo/help.ts";
+import { PRIMS, type Prim } from "../assets/ts/logo/primitives.ts";
 import { incomplete, read } from "../assets/ts/logo/reader.ts";
+import { LogoArray } from "../assets/ts/logo/types.ts";
 
 let passed = 0;
 let failed = 0;
@@ -35,24 +38,38 @@ function session(maxQueue = Infinity): { events: EventQueue; vm: Interpreter } {
   return { events, vm };
 }
 
-function run(src: string): DrawEvent[] {
+function finish(vm: Interpreter): void {
+  while (vm.step(Infinity) !== "idle") {
+    // unlimited time and queue: one call finishes
+  }
+}
+
+function run(src: string, setup?: (vm: Interpreter) => void): DrawEvent[] {
   const { events, vm } = session();
+  setup?.(vm);
   for (const line of src.split("\n")) {
     vm.submitLine(line);
-    while (vm.step(Infinity) !== "idle") {
-      // unlimited time and queue: one call finishes
-    }
+    finish(vm);
   }
   return events.drain();
 }
 
-function transcript(src: string): string[] {
-  const out: string[] = [];
-  for (const e of run(src)) {
-    if (e.t !== "print") continue;
-    out.push(e.kind === "error" ? `! ${e.text}` : e.kind === "info" ? `~ ${e.text}` : e.text);
-  }
-  return out;
+/** Printed lines: "! " marks an error, "~ " information, "| " an echoed line of a loaded program. */
+function printed(events: readonly DrawEvent[]): string[] {
+  const mark = { out: "", error: "! ", info: "~ ", echo: "| " } as const;
+  return events.flatMap((e) => (e.t === "print" ? [mark[e.kind] + e.text] : []));
+}
+
+function transcript(src: string, setup?: (vm: Interpreter) => void): string[] {
+  return printed(run(src, setup));
+}
+
+/** A program given to load(), as the Examples menu does. */
+function loaded(src: string): DrawEvent[] {
+  const { events, vm } = session();
+  vm.load(src);
+  finish(vm);
+  return events.drain();
 }
 
 /** Number of lines drawn (pen-down moves). */
@@ -196,10 +213,10 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   [
     "redefinition with fewer inputs reparses callers",
     "to f :x\noutput :x\nend\nto g\nprint f 5\nend\ng\nto f\noutput 9\nend\ng",
-    ["~ f defined", "~ g defined", "5", "~ f defined", "9", "! You don't say what to do with 5 in g"],
+    ["~ f defined", "~ g defined", "5", "~ f defined", "9", "! You don't say what to do with 5 in g", "! [print f 5]"],
   ],
-  ["errors name the procedure", "to f\nprint :nothing\nend\nf", ["~ f defined", "! nothing has no value in f"]],
-  ["errors happen when the line is reached", "to f\nprint 1\nbar\nend\nf", ["~ f defined", "1", "! I don't know how to bar in f"]],
+  ["errors name the procedure", "to f\nprint :nothing\nend\nf", ["~ f defined", "! nothing has no value in f", "! [print :nothing]"]],
+  ["errors happen when the line is reached", "to f\nprint 1\nbar\nend\nf", ["~ f defined", "1", "! I don't know how to bar in f", "! [bar]"]],
   ["erase", 'to f\nend\nerase "f\nf', ["~ f defined", "! I don't know how to f"]],
   ["empty procedure", "to nop\nend\nnop", ["~ nop defined"]],
   ["bye", "bye", ["~ bye"]],
@@ -227,8 +244,8 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   [
     "tail call keeps the unused-value check",
     "to five\noutput 5\nend\nto f\nfive\nend\nf",
-    // UCBLogo adds "in f"; Phase 1 loses the procedure name here.
-    ["~ five defined", "~ f defined", "! You don't say what to do with 5"],
+    // The error belongs to f, whose frame five replaced.
+    ["~ five defined", "~ f defined", "! You don't say what to do with 5 in f", "! [five]"],
   ],
   ["running continues after an error", "print :nope\nprint 2", ["! nope has no value", "2"]],
 
@@ -290,6 +307,236 @@ check(
   check("endless loop yields at the deadline", vm.step(performance.now() + 5), "running");
   vm.halt();
   check("halt stops it", vm.running, false);
+}
+
+// Phase 2: reader ------------------------------------------------------------
+
+check("read: bars make one word", read('print "|hello world|'), ["print", '"hello world']);
+check("read: backslash escapes", read("a\\ b c"), ["a b", "c"]);
+check("read: array", read("{a b}"), [new LogoArray(["a", "b"])]);
+check("read: array origin", read("{a}@0"), [new LogoArray(["a"], 0)]);
+check("incomplete: open bars", incomplete('print "|a'), true);
+check("incomplete: open brace", incomplete("make \"a {1"), true);
+check("incomplete: bracket inside bars", incomplete('print "|[|'), false);
+
+// Phase 2: the core language ---------------------------------------------------
+
+const phase2: readonly (readonly [string, string, readonly string[]])[] = [
+  // Bars, backslashes, arrays
+  ["bars make one word", 'print "|hello world|', ["hello world"]],
+  ["backslash makes a space ordinary", 'print "a\\ b', ["a b"]],
+  ["bars protect parentheses", 'print "|(a)|', ["(a)"]],
+  ["barred words in a list", "show [|a b| c]", ["[a b c]"]],
+  ["count of a barred word", 'print count "|a b|', ["3"]],
+  ["array item and setitem", 'make "a {x y z}\nprint item 2 :a\nsetitem 2 :a "q\nshow :a', ["y", "{x q z}"]],
+  ["array origin", "show {a b}@0\nprint item 0 {a b}@0", ["{a b}@0", "a"]],
+  ["array primitive", 'make "a (array 3 0)\nsetitem 0 :a 5\nshow :a', ["{5 [] []}@0"]],
+  ["list to array and back", "show listtoarray [1 2]\nshow arraytolist {1 2}", ["{1 2}", "[1 2]"]],
+  ["arrays equal only themselves", 'print equalp {a} {a}\nmake "a {a}\nprint equalp :a :a', ["false", "true"]],
+  ["array predicates", "print count {a b c}\nprint arrayp {}\nprint emptyp {}", ["3", "true", "true"]],
+  ["setitem out of range", "setitem 4 {a b} 1", ["! setitem doesn't like 4 as input"]],
+
+  // Loops
+  ["for counts up", "for [i 1 3] [print :i]", ["1", "2", "3"]],
+  ["for with a step", "for [i 10 0 -5] [print :i]", ["10", "5", "0"]],
+  ["for counts down by default", "for [i 3 1] [print :i]", ["3", "2", "1"]],
+  ["for limits from expressions", 'make "n 2\nfor [i 1 :n] [print :i]\nfor [j 1 [1 + 1]] [print :j]', ["1", "2", "1", "2"]],
+  ["for variable is local", 'for [i 1 2] [print :i]\nprint namep "i', ["1", "2", "false"]],
+  ["while", 'make "i 0\nwhile [:i < 3] [make "i :i + 1 print :i]', ["1", "2", "3"]],
+  ["until", 'make "i 0\nuntil [:i = 2] [make "i :i + 1 print :i]', ["1", "2"]],
+  ["do.while runs once first", 'make "i 5\ndo.while [print :i] [:i < 3]', ["5"]],
+  ["do.until", 'make "i 0\ndo.until [make "i :i + 1] [:i = 3]\nprint :i', ["3"]],
+  ["while needs true or false", "while [3] [print 1]", ["! while doesn't like 3 as input"]],
+  [
+    "output inside while leaves the procedure",
+    'to find :x\nmake "i 0\nwhile ["true] [make "i :i + 1 if :i = :x [output :i]]\nend\nprint find 4',
+    ["~ find defined", "4"],
+  ],
+  [
+    "stop inside for leaves the procedure",
+    'to f\nfor [i 1 10] [if :i = 3 [stop] print :i]\nprint "never\nend\nf',
+    ["~ f defined", "1", "2"],
+  ],
+
+  // Choices
+  ["case outputs", 'print case 3 [[[1 2] "small] [[3 4] "medium] [else "large]]', ["medium"]],
+  ["case else", 'print case 9 [[[1 2] "small] [else "large]]', ["large"]],
+  ["case runs commands", 'case "b [[[a] print 1] [[b c] print 2]]', ["2"]],
+  ["case with no match", 'case 1 [[[2] print "no]]', []],
+  ["cond outputs", 'make "x 5\nprint cond [[[:x < 0] "neg] [[:x = 0] "zero] [else "pos]]', ["pos"]],
+  ["cond runs commands", 'cond [[[1 = 1] print "yes] [else print "no]]', ["yes"]],
+  ["test and iftrue", 'test 3 > 2\niftrue [print "yes]\niffalse [print "no]', ["yes"]],
+  ["iftrue needs a test", "iftrue [print 1]", ["! iftrue without test"]],
+
+  // Catch, throw, error
+  ["throw a value to catch", 'print catch "done [repeat 10 [if repcount = 3 [(throw "done repcount)]]]', ["3"]],
+  ["catch outputs its list's value", 'print catch "x [3 + 4]', ["7"]],
+  ["uncaught throw", 'throw "nowhere', ["! Can't find catch tag for nowhere"]],
+  ["catch error", 'catch "error [print 1 print :nope print 2]\nprint "after', ["1", "after"]],
+  ["catch error in parsing", 'catch "error [nosuch 1]\nprint "after', ["after"]],
+  ["error describes it", 'catch "error [print :nope]\nshow error', ["[11 nope has no value [] []]"]],
+  [
+    "error names the procedure and line",
+    'to f\nprint :nope\nend\ncatch "error [f]\nshow error',
+    ["~ f defined", "[11 nope has no value f [print :nope]]"],
+  ],
+  ["error is taken once", 'catch "error [print :nope]\nignore error\nshow error', ["[]"]],
+  ["throw error", 'catch "error [(throw "error [oops])]\nprint item 2 error', ["oops"]],
+  ["uncaught throw error", '(throw "error [my problem])', ["! my problem"]],
+  ["throw toplevel", 'to f\nprint 1\nthrow "toplevel\nprint 2\nend\nf\nprint 3', ["~ f defined", "1", "3"]],
+
+  // Tail calls through OUTPUT
+  [
+    "output tail call runs in constant space",
+    'to loop :n\nif :n = 0 [output "done]\noutput loop :n - 1\nend\nprint loop 200000',
+    ["~ loop defined", "done"],
+  ],
+  [
+    "output tail call from inside if",
+    'to down :n\nif :n > 0 [output down :n - 1]\noutput "zero\nend\nprint down 200000',
+    ["~ down defined", "zero"],
+  ],
+  [
+    "output tail call must output",
+    "to nada\nend\nto f\noutput nada\nend\nprint f",
+    ["~ nada defined", "~ f defined", "! nada didn't output to output in f", "! [output nada]"],
+  ],
+  [
+    "non-tail recursion still overflows",
+    "to deep :n\noutput 1 + deep :n + 1\nend\nprint deep 1",
+    ["~ deep defined", "! Stack overflow in deep", "! [output 1 + deep :n + 1]"],
+  ],
+
+  // Optional and rest inputs, define, text
+  [
+    "optional and rest inputs",
+    "to f :a [:b 10] [:c]\nshow (list :a :b :c)\nend\nf 1\n(f 1 2)\n(f 1 2 3 4)",
+    ["~ f defined", "[1 10 []]", "[1 2 []]", "[1 2 [3 4]]"],
+  ],
+  ["defaults see earlier inputs", "to g :a [:b :a * 2]\nprint :b\nend\ng 5", ["~ g defined", "10"]],
+  ["default input count", "to h [:x 1] 1\nprint :x\nend\nh 7", ["~ h defined", "7"]],
+  ["rest input", "to f [:more]\nprint count :more\nend\n(f 1 2 3)\nf", ["~ f defined", "3", "0"]],
+  ["too many inputs", "to f :a\nend\n(f 1 2)", ["~ f defined", "! too much inside ()'s"]],
+  ["define and text", 'define "sq [[n] [output :n * :n]]\nprint sq 5\nshow text "sq', ["25", "[[n] [output :n * :n]]"]],
+  ["text of optional inputs", 'to f :a [:b 2]\nend\nshow text "f', ["~ f defined", "[[a [b 2]]]"]],
+  ["define a primitive", 'define "fd [[] []]', ["! fd is a primitive"]],
+  ["bad input on a to line", "to f a", ["! to doesn't like a as input"]],
+
+  // Apply and invoke
+  ["apply a primitive", 'print apply "sum [1 2 3]', ["6"]],
+  ["invoke", 'print (invoke "word "a "b)', ["ab"]],
+  ["named-slot template", "print apply [[x y] :x * :y] [6 7]", ["42"]],
+  ["explicit-slot template", "print invoke [? * 2] 21\nprint apply [?1 - ?2] [10 3]", ["42", "7"]],
+  ["procedure-text template", "print apply [[x] [output :x + 1]] [1]", ["2"]],
+  ["apply a procedure", "to sq :n\noutput :n * :n\nend\nprint apply \"sq [4]", ["~ sq defined", "16"]],
+  ["apply with too many inputs", 'apply "fd [1 2]', ["! too many inputs to fd"]],
+  ["apply an unknown name", 'print apply "nosuch []', ["! I don't know how to nosuch"]],
+  ["? outside a template", "print ?", ["! ? can only be used in a template"]],
+
+  // Running and printing
+  ["runresult", "show runresult [3 + 4]\nshow runresult [print 1]", ["[7]", "1", "[]"]],
+  ["type joins a line", 'type "a type "b print "c', ["abc"]],
+  ["type is flushed at the end", "(type 1 2)", ["12"]],
+  [
+    "errors show the offending line",
+    "to f\nprint sum 1\nend\nf",
+    ["~ f defined", "! not enough inputs to sum in f", "! [print sum 1]"],
+  ],
+
+  // Word and list library
+  ["firsts and butfirsts", "show firsts [[a b] [c d]]\nshow bfs [[a b] [c d]]", ["[a c]", "[[b] [d]]"]],
+  ["reverse", 'show reverse [1 2 3]\nprint reverse "abc', ["[3 2 1]", "cba"]],
+  ["member", 'show member "b [a b c]\nprint member "l "hello', ["[b c]", "llo"]],
+  ["remove", 'show remove "a [a b a c]', ["[b c]"]],
+  ["remdup keeps the last", "show remdup [a b a c]", ["[b a c]"]],
+  ["case conversion", 'print lowercase "ABC\nprint uppercase "abc', ["abc", "ABC"]],
+  ["ascii and char", 'print ascii "A\nprint char 66', ["65", "B"]],
+  ["iseq and rseq", "show iseq 3 1\nshow rseq 0 1 5", ["[3 2 1]", "[0 0.25 0.5 0.75 1]"]],
+  ["form", "print form 3.14159 8 2", ["    3.14"]],
+  ["combine", 'show combine "a [b]\nprint combine "a "b', ["[a b]", "ab"]],
+  ["substringp and beforep", 'print substringp "ell "Hello\nprint beforep "apple "banana', ["true", "true"]],
+  ["push and pop", 'make "s []\npush "s 1\npush "s 2\nprint pop "s\nshow :s', ["2", "[1]"]],
+  ["queue and dequeue", 'make "q []\nqueue "q 1\nqueue "q 2\nprint dequeue "q', ["1"]],
+  ["parse", 'show parse "|fd 10|', ["[fd 10]"]],
+  ["quoted", 'show quoted "a', ['"a']],
+  ["localmake", 'to f\nlocalmake "z 3\nprint :z\nend\nf\nprint namep "z', ["~ f defined", "3", "false"]],
+  ["name", 'name 5 "x\nprint :x', ["5"]],
+  ["procedure predicates", 'print procedurep "fd\nprint primitivep "fd\nprint definedp "fd', ["true", "true", "false"]],
+];
+
+for (const [name, src, expected] of phase2) check(name, transcript(src), expected);
+
+// load(): lines echoed as if typed; stops at the first error.
+check(
+  "load runs a program line by line",
+  printed(loaded("to sq :n\noutput :n * :n\nend\nprint sq 3")),
+  ["| ? to sq :n", "| > output :n * :n", "| > end", "~ sq defined", "| ? print sq 3", "9"],
+);
+check("load stops at an error", printed(loaded("nosuch\nprint 1")), ["| ? nosuch", "! I don't know how to nosuch"]);
+
+// Help ------------------------------------------------------------------------
+
+const themeDir = new URL("../../../../", import.meta.url); // from node_modules/.cache/logo-test/test/
+const docs = JSON.parse(readFileSync(new URL("assets/logo/help.json", themeDir), "utf8")) as Docs;
+{
+  const primaries = new Map<Prim, string>();
+  for (const [name, prim] of PRIMS) if (!primaries.has(prim)) primaries.set(prim, name);
+  const described = docs.topics.flatMap((t) => Object.keys(t.commands));
+  const extra = ["to", "end"]; // described, though not primitives here
+  check("help: every primitive described", [...primaries.values()].filter((n) => !described.includes(n)), []);
+  check(
+    "help: entries name primitives' primary names",
+    described.filter((n) => !extra.includes(n) && ![...primaries.values()].includes(n)),
+    [],
+  );
+  check("help: no entry twice", described.filter((n, i) => described.indexOf(n) !== i), []);
+  check(
+    "help: summary topics exist",
+    SUMMARY_TOPICS.filter((t) => !docs.topics.some((x) => x.name === t)),
+    [],
+  );
+}
+const withDocs = (vm: Interpreter): void => {
+  vm.docs = docs;
+};
+check("help on a command", transcript('help "fd', withDocs), [
+  "~ forward, fd distance — Moves the turtle forward, drawing a line if the pen is down.",
+  '~ (help "turtle lists the others in turtle graphics.)',
+]);
+check("help on a topic", transcript('help "procedures', withDocs).slice(0, 2), [
+  "~ Procedures:",
+  "~ to :input ... — Starts defining a procedure: type its lines, then end. [:b 5] is an optional input, [:rest] collects the rest.",
+]);
+check("help alone prints the summary", transcript("help").length, SUMMARY.length);
+check("help then another instruction", transcript('help "fd print 1', withDocs).slice(-1), ["1"]);
+check("help on something unknown", transcript('help "nosuch', withDocs), ["~ No help available on nosuch"]);
+check("help on your procedure", transcript('to sq :n\nend\nhelp "sq', withDocs), [
+  "~ sq defined",
+  "~ to sq :n",
+  "~ A procedure defined in this session (text outputs its definition).",
+]);
+check("help without descriptions", transcript('help "fd'), [
+  "~ Detailed help isn't available right now. Type help for a summary.",
+]);
+
+// Examples: each runs without errors and fits a phone-sized sheet (±145).
+{
+  const dir = new URL("assets/logo/examples/", themeDir);
+  const files = readdirSync(dir).filter((f) => f.endsWith(".logo"));
+  check("examples exist", files.length > 0, true);
+  for (const file of files) {
+    const source = readFileSync(new URL(file, dir), "utf8");
+    check(`example ${file} has a title`, /^; [^:\n]+: \S/.test(source), true);
+    const events = loaded(source);
+    check(`example ${file} runs`, printed(events).filter((l) => l.startsWith("! ")), []);
+    const moves = events.filter((e) => e.t === "move" && e.pen);
+    let extent = 0;
+    for (const m of moves) {
+      if (m.t === "move") extent = Math.max(extent, Math.abs(m.x1), Math.abs(m.y1));
+    }
+    check(`example ${file} draws`, moves.length > 0, true);
+    check(`example ${file} fits`, extent <= 145, true);
+  }
 }
 
 console.log(`logo: ${passed} passed, ${failed} failed`);

@@ -1,0 +1,3 @@
+; Polyspiral: each line a little longer, each turn just past a triangle's
+cs
+for [i 1 150] [fd :i * 1.5 rt 121]

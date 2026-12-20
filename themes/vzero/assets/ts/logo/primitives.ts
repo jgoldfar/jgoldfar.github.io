@@ -1,5 +1,7 @@
 /**
- * Logo primitives, under their UCBLogo names and abbreviations.
+ * Logo primitives, under their UCBLogo names and abbreviations. The first
+ * name given is the primary one (HELP lists the others as aliases), and
+ * every primitive needs an entry in assets/logo/help.json (a test checks).
  *
  * Each has input counts (UCBLogo's: `dflt` without parentheses, `min`..`max`
  * inside them) and one of:
@@ -11,8 +13,10 @@
  * primitive as it was called.
  */
 import { printForm, showForm, toNumber, wordText } from "./format.ts";
+import { help } from "./help.ts";
 import type { Interpreter } from "./interpreter.ts";
-import { isList, LogoError, type Datum, type LogoList } from "./types.ts";
+import { read } from "./reader.ts";
+import { E, isArray, isList, isWord, LogoArray, LogoError, type Datum, type LogoList } from "./types.ts";
 
 type Args = readonly Datum[];
 type Fn = (vm: Interpreter, args: Args, name: string) => Datum | void;
@@ -42,7 +46,7 @@ function control(names: string, c: Control, dflt: number, min = dflt, max = dflt
 // Input checks ------------------------------------------------------------
 
 function bad(name: string, v: Datum): LogoError {
-  return new LogoError(`${name} doesn't like ${showForm(v)} as input`);
+  return new LogoError(`${name} doesn't like ${showForm(v)} as input`, E.BAD_INPUT);
 }
 
 function num(name: string, v: Datum): number {
@@ -63,8 +67,13 @@ function list(name: string, v: Datum): LogoList {
 }
 
 function word(name: string, v: Datum): string {
-  if (isList(v)) throw bad(name, v);
+  if (!isWord(v)) throw bad(name, v);
   return wordText(v);
+}
+
+function array(name: string, v: Datum): LogoArray {
+  if (!isArray(v)) throw bad(name, v);
+  return v;
 }
 
 function bool(name: string, v: Datum): boolean {
@@ -76,19 +85,30 @@ function bool(name: string, v: Datum): boolean {
   throw bad(name, v);
 }
 
+/** A list to run: a list as is, a word as a one-word list (as RUN does). */
+function runnable(v: Datum, name: string): LogoList {
+  if (isArray(v)) throw bad(name, v);
+  return isList(v) ? v : [v];
+}
+
 const tf = (b: boolean): string => (b ? "true" : "false");
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 const deg = (rad: number): number => (rad * 180) / Math.PI;
+const lower = (s: string): string => s.toLowerCase();
 
-/** EQUALP: numbers by value, words ignoring case, lists element by element. */
+/**
+ * EQUALP: numbers by value, words ignoring case, lists element by element,
+ * arrays only to themselves.
+ */
 export function equal(a: Datum, b: Datum): boolean {
+  if (isArray(a) || isArray(b)) return a === b;
   if (isList(a) || isList(b)) {
     return isList(a) && isList(b) && a.length === b.length && a.every((x, i) => equal(x, b[i]!));
   }
   const na = toNumber(a);
   const nb = toNumber(b);
   if (na !== undefined && nb !== undefined) return na === nb;
-  return wordText(a).toLowerCase() === wordText(b).toLowerCase();
+  return lower(wordText(a)) === lower(wordText(b));
 }
 
 // Turtle graphics ---------------------------------------------------------
@@ -128,6 +148,7 @@ fn("towards", (vm, a, n) => vm.turtle.towards(...point(n, a[0]!)), 1);
 
 fn("print pr", (vm, a) => vm.print(a.map(printForm).join(" ")), 1, 0, MANY);
 fn("show", (vm, a) => vm.print(a.map(showForm).join(" ")), 1, 0, MANY);
+fn("type", (vm, a) => vm.type(a.map(printForm).join("")), 1, 0, MANY);
 
 // Arithmetic --------------------------------------------------------------
 
@@ -227,6 +248,40 @@ fn(
   },
   1, 1, 2,
 );
+fn(
+  "iseq",
+  (_, a, n) => {
+    const from = int(n, a[0]!);
+    const to = int(n, a[1]!);
+    const step = to >= from ? 1 : -1;
+    const out: number[] = [];
+    for (let i = from; step > 0 ? i <= to : i >= to; i += step) out.push(i);
+    return out;
+  },
+  2,
+);
+fn(
+  "rseq",
+  (_, a, n) => {
+    const from = num(n, a[0]!);
+    const to = num(n, a[1]!);
+    const k = int(n, a[2]!);
+    if (k < 1) throw bad(n, a[2]!);
+    if (k === 1) return [from];
+    return Array.from({ length: k }, (_, i) => from + ((to - from) * i) / (k - 1));
+  },
+  3,
+);
+fn(
+  "form",
+  (_, a, n) => {
+    const width = int(n, a[1]!);
+    const places = int(n, a[2]!);
+    if (places < 0 || places > 100) throw bad(n, a[2]!);
+    return num(n, a[0]!).toFixed(places).padStart(width);
+  },
+  3,
+);
 
 // Predicates and logic ----------------------------------------------------
 
@@ -237,13 +292,14 @@ fn("greaterp greater?", (_, a, n) => tf(num(n, a[0]!) > num(n, a[1]!)), 2);
 fn("lessequalp lessequal?", (_, a, n) => tf(num(n, a[0]!) <= num(n, a[1]!)), 2);
 fn("greaterequalp greaterequal?", (_, a, n) => tf(num(n, a[0]!) >= num(n, a[1]!)), 2);
 fn("numberp number?", (_, a) => tf(toNumber(a[0]!) !== undefined), 1);
-fn("wordp word?", (_, a) => tf(!isList(a[0]!)), 1);
+fn("wordp word?", (_, a) => tf(isWord(a[0]!)), 1);
 fn("listp list?", (_, a) => tf(isList(a[0]!)), 1);
+fn("arrayp array?", (_, a) => tf(isArray(a[0]!)), 1);
 fn(
   "emptyp empty?",
   (_, a) => {
     const v = a[0]!;
-    return tf(isList(v) ? v.length === 0 : wordText(v) === "");
+    return tf(isList(v) ? v.length === 0 : isArray(v) ? v.items.length === 0 : wordText(v) === "");
   },
   1,
 );
@@ -253,12 +309,22 @@ fn(
     const x = a[0]!;
     const c = a[1]!;
     if (isList(c)) return tf(c.some((y) => equal(x, y)));
-    if (isList(x)) return "false";
-    const ch = wordText(x).toLowerCase();
-    return tf(ch.length === 1 && wordText(c).toLowerCase().includes(ch));
+    if (isArray(c)) return tf(c.items.some((y) => equal(x, y)));
+    if (!isWord(x)) return "false";
+    const ch = lower(wordText(x));
+    return tf(ch.length === 1 && lower(wordText(c)).includes(ch));
   },
   2,
 );
+fn(
+  "substringp substring?",
+  (_, a) => {
+    const [x, y] = [a[0]!, a[1]!];
+    return tf(isWord(x) && isWord(y) && lower(wordText(y)).includes(lower(wordText(x))));
+  },
+  2,
+);
+fn("beforep before?", (_, a, n) => tf(lower(word(n, a[0]!)) < lower(word(n, a[1]!))), 2);
 // Every input is checked (UCBLogo's AND and OR aren't short-circuit).
 fn("and", (_, a, n) => tf(a.map((v) => bool(n, v)).every(Boolean)), 2, 0, MANY);
 fn("or", (_, a, n) => tf(a.map((v) => bool(n, v)).some(Boolean)), 2, 0, MANY);
@@ -272,22 +338,31 @@ function part(name: string, v: Datum, onList: (l: LogoList) => Datum, onWord: (s
     if (v.length === 0) throw bad(name, v);
     return onList(v);
   }
-  const s = wordText(v);
+  const s = word(name, v);
   if (s === "") throw bad(name, v);
   return onWord(s);
 }
 
-fn("first", (_, a, n) => part(n, a[0]!, (l) => l[0]!, (s) => s[0]!), 1);
-fn("butfirst bf", (_, a, n) => part(n, a[0]!, (l) => l.slice(1), (s) => s.slice(1)), 1);
+const first = (n: string, v: Datum): Datum => part(n, v, (l) => l[0]!, (s) => s[0]!);
+const butfirst = (n: string, v: Datum): Datum => part(n, v, (l) => l.slice(1), (s) => s.slice(1));
+
+fn("first", (_, a, n) => first(n, a[0]!), 1);
+fn("butfirst bf", (_, a, n) => butfirst(n, a[0]!), 1);
 fn("last", (_, a, n) => part(n, a[0]!, (l) => l[l.length - 1]!, (s) => s[s.length - 1]!), 1);
 fn("butlast bl", (_, a, n) => part(n, a[0]!, (l) => l.slice(0, -1), (s) => s.slice(0, -1)), 1);
+fn("firsts", (_, a, n) => list(n, a[0]!).map((v) => first(n, v)), 1);
+fn("butfirsts bfs", (_, a, n) => list(n, a[0]!).map((v) => butfirst(n, v)), 1);
 fn(
   "item",
   (_, a, n) => {
     const i = int(n, a[0]!);
     const v = a[1]!;
-    const items: readonly Datum[] | string = isList(v) ? v : wordText(v);
-    const it = i >= 1 ? items[i - 1] : undefined;
+    let it: Datum | undefined;
+    if (isArray(v)) it = v.items[i - v.origin];
+    else {
+      const items: readonly Datum[] | string = isList(v) ? v : wordText(v);
+      it = i >= 1 ? items[i - 1] : undefined;
+    }
     if (it === undefined) throw bad(n, a[0]!);
     return it;
   },
@@ -297,7 +372,7 @@ fn(
   "count",
   (_, a) => {
     const v = a[0]!;
-    return isList(v) ? v.length : wordText(v).length;
+    return isList(v) ? v.length : isArray(v) ? v.items.length : wordText(v).length;
   },
   1,
 );
@@ -306,20 +381,162 @@ fn("lput", (_, a, n) => [...list(n, a[1]!), a[0]!], 2);
 fn("list", (_, a) => [...a], 2, 0, MANY);
 fn("sentence se", (_, a) => a.flatMap((v) => (isList(v) ? v : [v])), 2, 0, MANY);
 fn("word", (_, a, n) => a.map((v) => word(n, v)).join(""), 2, 0, MANY);
+fn(
+  "combine",
+  (_, a, n) => {
+    const b = a[1]!;
+    return isList(b) ? [a[0]!, ...b] : word(n, a[0]!) + word(n, b);
+  },
+  2,
+);
+fn(
+  "reverse",
+  (_, a, n) => {
+    const v = a[0]!;
+    return isList(v) ? [...v].reverse() : [...word(n, v)].reverse().join("");
+  },
+  1,
+);
+fn(
+  "member",
+  (_, a, n) => {
+    const [x, c] = [a[0]!, a[1]!];
+    if (isList(c)) {
+      const i = c.findIndex((y) => equal(x, y));
+      return i < 0 ? [] : c.slice(i);
+    }
+    const s = word(n, c);
+    const i = isWord(x) ? lower(s).indexOf(lower(wordText(x))) : -1;
+    return i < 0 ? "" : s.slice(i);
+  },
+  2,
+);
+fn(
+  "remove",
+  (_, a, n) => {
+    const [x, c] = [a[0]!, a[1]!];
+    if (isList(c)) return c.filter((y) => !equal(x, y));
+    return [...word(n, c)].filter((ch) => !equal(x, ch)).join("");
+  },
+  2,
+);
+fn(
+  "remdup",
+  (_, a, n) => {
+    const v = a[0]!;
+    // Of equal members, the rightmost stays.
+    const keep = <T extends Datum>(xs: readonly T[]): T[] => xs.filter((x, i) => !xs.slice(i + 1).some((y) => equal(x, y)));
+    return isList(v) ? keep(v) : keep([...word(n, v)]).join("");
+  },
+  1,
+);
+fn(
+  "pick",
+  (_, a, n) => {
+    const v = a[0]!;
+    const items: readonly Datum[] = isList(v) ? v : [...word(n, v)];
+    if (items.length === 0) throw bad(n, v);
+    return items[Math.floor(Math.random() * items.length)]!;
+  },
+  1,
+);
+fn("lowercase", (_, a, n) => lower(word(n, a[0]!)), 1);
+fn("uppercase", (_, a, n) => word(n, a[0]!).toUpperCase(), 1);
+fn(
+  "ascii",
+  (_, a, n) => {
+    const s = word(n, a[0]!);
+    if (s.length !== 1) throw bad(n, a[0]!);
+    return s.charCodeAt(0);
+  },
+  1,
+);
+fn(
+  "char",
+  (_, a, n) => {
+    const c = int(n, a[0]!);
+    if (c < 0 || c > 0xffff) throw bad(n, a[0]!);
+    return String.fromCharCode(c);
+  },
+  1,
+);
+fn("quoted", (_, a, n) => (isList(a[0]!) ? a[0]! : `"${word(n, a[0]!)}`), 1);
+fn("gensym", (vm) => vm.gensym(), 0);
+fn("parse", (_, a, n) => read(word(n, a[0]!)), 1);
+
+// Arrays --------------------------------------------------------------------
+
+fn(
+  "array",
+  (_, a, n) => {
+    const size = int(n, a[0]!);
+    if (size < 0) throw bad(n, a[0]!);
+    return new LogoArray(Array.from({ length: size }, () => []), a.length > 1 ? int(n, a[1]!) : 1);
+  },
+  1, 1, 2,
+);
+fn("listtoarray", (_, a, n) => new LogoArray([...list(n, a[0]!)], a.length > 1 ? int(n, a[1]!) : 1), 1, 1, 2);
+fn("arraytolist", (_, a, n) => [...array(n, a[0]!).items], 1);
+fn(
+  "setitem",
+  (_, a, n) => {
+    const i = int(n, a[0]!);
+    const arr = array(n, a[1]!);
+    const k = i - arr.origin;
+    if (k < 0 || k >= arr.items.length) throw bad(n, a[0]!);
+    arr.items[k] = a[2]!;
+  },
+  3,
+);
 
 // Variables -----------------------------------------------------------------
 
-fn("make", (vm, a, n) => vm.setVar(word(n, a[0]!).toLowerCase(), a[1]!), 2);
-fn("thing", (vm, a, n) => vm.lookup(word(n, a[0]!).toLowerCase()), 1);
+const varName = (n: string, v: Datum): string => lower(word(n, v));
+
+fn("make", (vm, a, n) => vm.setVar(varName(n, a[0]!), a[1]!), 2);
+fn("name", (vm, a, n) => vm.setVar(varName(n, a[1]!), a[0]!), 2);
+fn("thing", (vm, a, n) => vm.lookup(varName(n, a[0]!)), 1);
 fn(
   "local",
   (vm, a, n) => {
     for (const v of a) {
-      for (const name of isList(v) ? v : [v]) vm.declareLocal(word(n, name).toLowerCase());
+      for (const name of isList(v) ? v : [v]) vm.declareLocal(varName(n, name));
     }
   },
   1, 1, MANY,
 );
+fn(
+  "localmake",
+  (vm, a, n) => {
+    const name = varName(n, a[0]!);
+    vm.declareLocal(name);
+    vm.setVar(name, a[1]!);
+  },
+  2,
+);
+fn("namep name?", (vm, a, n) => tf(vm.hasValue(varName(n, a[0]!))), 1);
+
+/** PUSH, POP, QUEUE, DEQUEUE: a list kept in a variable, named by the input. */
+function stack(vm: Interpreter, n: string, v: Datum): [string, LogoList] {
+  const name = varName(n, v);
+  return [name, list(n, vm.lookup(name))];
+}
+fn("push", (vm, a, n) => {
+  const [name, s] = stack(vm, n, a[0]!);
+  vm.setVar(name, [a[1]!, ...s]);
+}, 2);
+fn("queue", (vm, a, n) => {
+  const [name, s] = stack(vm, n, a[0]!);
+  vm.setVar(name, [...s, a[1]!]);
+}, 2);
+for (const op of ["pop", "dequeue"]) {
+  fn(op, (vm, a, n) => {
+    const [name, s] = stack(vm, n, a[0]!);
+    if (s.length === 0) throw bad(n, a[0]!);
+    vm.setVar(name, s.slice(1));
+    return s[0]!;
+  }, 1);
+}
 
 // Control -------------------------------------------------------------------
 
@@ -343,16 +560,26 @@ control(
   2, 2, 3,
 );
 control("ifelse", (vm, a, n) => vm.runList(list(n, bool(n, a[0]!) ? a[1]! : a[2]!), n), 3);
-control(
-  "run",
-  (vm, a, n) => {
-    const v = a[0]!;
-    vm.runList(isList(v) ? v : [v], n);
-  },
-  1,
-);
+fn("test", (vm, a, n) => vm.setTest(bool(n, a[0]!)), 1);
+for (const [names, when] of [["iftrue ift", true], ["iffalse iff", false]] as const) {
+  control(
+    names,
+    (vm, a, n) => {
+      if (vm.getTest(n) === when) vm.runList(list(n, a[0]!), n);
+      else vm.nothing(n);
+    },
+    1,
+  );
+}
+control("run", (vm, a, n) => vm.runList(runnable(a[0]!, n), n), 1);
+control("runresult", (vm, a, n) => vm.runResult(runnable(a[0]!, n)), 1);
+fn("ignore", () => undefined, 1);
 control("stop", (vm) => vm.stopProcedure(), 0);
 control("output op", (vm, a) => vm.output(a[0]!), 1);
+control("catch", (vm, a, n) => vm.catchList(word(n, a[0]!), list(n, a[1]!)), 2);
+// THROW leaves no result of its own: it unwinds to the CATCH, which outputs.
+control("throw", (vm, a, n) => vm.throwTag(word(n, a[0]!), a[1]), 1, 1, 2);
+fn("error", (vm) => vm.takeError(), 0);
 fn(
   "wait",
   (vm, a, n) => {
@@ -364,8 +591,145 @@ fn(
 );
 fn("bye", (vm) => vm.host.bye(), 0);
 
+/**
+ * WHILE and friends. The condition is a list (or word) run for TRUE or
+ * FALSE before (WHILE, UNTIL) or after (DO.WHILE, DO.UNTIL) each run of the
+ * body; UNTIL forms stop on TRUE.
+ */
+function conditional(names: string, bodyFirst: boolean, stopOn: boolean): void {
+  control(
+    names,
+    (vm, a, n) => {
+      const body = list(n, bodyFirst ? a[0]! : a[1]!);
+      const cond = runnable(bodyFirst ? a[1]! : a[0]!, n);
+      let testing = false;
+      let started = false;
+      vm.loop(n, (got) => {
+        if (testing) {
+          if (got === undefined) throw vm.noValue(n);
+          if (bool(n, got) === stopOn) return null;
+          testing = false;
+          return { run: body, expr: false };
+        }
+        if (bodyFirst && !started) {
+          started = true;
+          return { run: body, expr: false };
+        }
+        testing = true;
+        return { run: cond, expr: true };
+      });
+    },
+    2,
+  );
+}
+conditional("while", false, false);
+conditional("until", false, true);
+conditional("do.while", true, false);
+conditional("do.until", true, true);
+
+/**
+ * FOR [var start limit step] body. Start, limit and step are numbers, or
+ * words or lists run for a number; the step defaults to 1 or -1, towards
+ * the limit. The variable is local to the loop.
+ */
+control(
+  "for",
+  (vm, a, n) => {
+    const ctl = list(n, a[0]!);
+    const body = list(n, a[1]!);
+    if (ctl.length < 3 || ctl.length > 4) throw bad(n, ctl);
+    const name = varName(n, ctl[0]!);
+    const members = ctl.slice(1);
+    const vals: number[] = [];
+    let awaiting = false;
+    let v = 0;
+    let limit = 0;
+    let step = 0;
+    vm.loop(
+      n,
+      (got) => {
+        if (vals.length < members.length) {
+          if (awaiting) {
+            if (got === undefined) throw vm.noValue(n);
+            vals.push(num(n, got));
+          }
+          while (vals.length < members.length) {
+            const m = members[vals.length]!;
+            const x = toNumber(m);
+            if (x === undefined) {
+              awaiting = true;
+              return { run: runnable(m, n), expr: true };
+            }
+            vals.push(x);
+          }
+          v = vals[0]!;
+          limit = vals[1]!;
+          step = vals[2] ?? (limit >= v ? 1 : -1);
+        } else {
+          v += step;
+        }
+        if (step >= 0 ? v > limit : v < limit) return null;
+        vm.setLoopVar(name, v);
+        return { run: body, expr: false };
+      },
+      true,
+    );
+  },
+  2,
+);
+
+const isElse = (d: Datum | undefined): boolean => d !== undefined && isWord(d) && lower(wordText(d)) === "else";
+
+/**
+ * CASE value [[[values] instructions...] ... [else instructions...]]: runs
+ * (or outputs the value of) the first clause listing the value.
+ */
+control(
+  "case",
+  (vm, a, n) => {
+    for (const c of list(n, a[1]!)) {
+      const clause = list(n, c);
+      const head = clause[0];
+      if (isElse(head) || (head !== undefined && isList(head) && head.some((x) => equal(a[0]!, x)))) {
+        vm.runList(clause.slice(1), n);
+        return;
+      }
+    }
+    vm.nothing(n);
+  },
+  2,
+);
+
+/** COND [[[condition] instructions...] ... [else instructions...]]. */
+control(
+  "cond",
+  (vm, a, n) => {
+    const clauses = list(n, a[0]!).map((c) => list(n, c));
+    let k = -1;
+    vm.loop(n, (got) => {
+      if (k >= 0) {
+        if (got === undefined) throw vm.noValue(n);
+        if (bool(n, got)) return { tail: clauses[k]!.slice(1) };
+      }
+      const clause = clauses[++k];
+      if (clause === undefined) return null;
+      const head = clause[0];
+      if (head === undefined) throw bad(n, clause);
+      if (isElse(head)) return { tail: clause.slice(1) };
+      return { run: runnable(head, n), expr: true };
+    });
+  },
+  1,
+);
+
+control("apply", (vm, a, n) => vm.apply(a[0]!, list(n, a[1]!), n), 2);
+control("invoke", (vm, a, n) => vm.apply(a[0]!, a.slice(1), n), 2, 1, MANY);
+fn("?", (vm, a, n) => vm.slot(a.length > 0 ? int(n, a[0]!) : 1), 0, 0, 1);
+
 // Workspace -------------------------------------------------------------------
 
+fn("define", (vm, a, n) => vm.define(a[0]!, list(n, a[1]!)), 2);
+fn("text", (vm, a, n) => vm.text(word(n, a[0]!)), 1);
 fn(
   "erase er",
   (vm, a, n) => {
@@ -374,14 +738,8 @@ fn(
   },
   1,
 );
-
-const HELP = [
-  "Turtle:  fd bk lt rt  pu pd  home cs clean  setxy setpos seth  st ht",
-  "         xcor ycor heading pos towards",
-  "Control: repeat forever repcount  if ifelse run  stop output  wait",
-  "Data:    make thing local  print show  sum difference product quotient",
-  "         first butfirst last butlast item count fput lput list se word",
-  "Define:  to square :size   (then the body lines, then)   end",
-  "Stop interrupts a program; Esc or bye closes the console.",
-];
-fn("help", (vm) => HELP.forEach((line) => vm.print(line, "info")), 0);
+fn("procedurep procedure?", (vm, a, n) => tf(PRIMS.has(lower(word(n, a[0]!))) || !!vm.procedure(word(n, a[0]!))), 1);
+fn("primitivep primitive?", (_, a, n) => tf(PRIMS.has(lower(word(n, a[0]!)))), 1);
+fn("definedp defined?", (vm, a, n) => tf(!!vm.procedure(word(n, a[0]!))), 1);
+// One input, which may be left off at the end of a line (parser.ts).
+fn("help", (vm, a, n) => help(vm, PRIMS, a.length > 0 ? word(n, a[0]!) : undefined), 1, 0, 1);

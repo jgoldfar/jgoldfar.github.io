@@ -4,7 +4,8 @@
  * them at its own pace, so printing stays in step with drawing and the
  * interpreter can be tested without a DOM.
  */
-export type PrintKind = "out" | "error" | "info";
+/** "echo": a line of a loaded program, shown as if typed. */
+export type PrintKind = "out" | "error" | "info" | "echo";
 
 export type DrawEvent =
   /** Turtle moves in a straight line, drawing if `pen`. */

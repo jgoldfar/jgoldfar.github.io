@@ -7,7 +7,7 @@
  * in Phase 3.
  */
 import type { EventQueue } from "./events.ts";
-import { LogoError } from "./types.ts";
+import { E, LogoError } from "./types.ts";
 
 function normalize(h: number): number {
   const r = h % 360;
@@ -50,7 +50,7 @@ export class Turtle {
   }
 
   moveTo(x: number, y: number): void {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new LogoError("turtle out of bounds");
+    if (!Number.isFinite(x) || !Number.isFinite(y)) throw new LogoError("turtle out of bounds", E.TURTLE_BOUNDS);
     this.out.push({ t: "move", pen: this.penDown, x0: this.x, y0: this.y, x1: x, y1: y });
     this.x = x;
     this.y = y;

@@ -1,0 +1,17 @@
+; Hilbert curve: one unbroken line through every square of a grid
+to hilbert :depth :size :angle
+  if :depth = 0 [stop]
+  rt :angle
+  hilbert :depth - 1 :size -:angle
+  fd :size
+  lt :angle
+  hilbert :depth - 1 :size :angle
+  fd :size
+  hilbert :depth - 1 :size :angle
+  lt :angle
+  fd :size
+  hilbert :depth - 1 :size -:angle
+  rt :angle
+end
+cs pu setxy -124 -124 pd
+hilbert 5 8 90

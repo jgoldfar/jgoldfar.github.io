@@ -1,0 +1,10 @@
+; Tree: every branch grows two smaller branches
+to tree :size :depth
+  if :depth = 0 [stop]
+  fd :size
+  lt 25 tree :size * 0.7 :depth - 1
+  rt 50 tree :size * 0.7 :depth - 1
+  lt 25 bk :size
+end
+cs pu setxy 0 -108 pd
+tree 70 9

@@ -19,7 +19,8 @@
  */
 import { isNumeric } from "./format.ts";
 import { PRIMS, type Prim } from "./primitives.ts";
-import { isList, LogoError, type Datum, type LogoList } from "./types.ts";
+import { literalAt } from "./reader.ts";
+import { E, LogoError, type Datum, type LogoList } from "./types.ts";
 
 export type Instr =
   | { readonly op: "const"; readonly v: Datum }
@@ -52,7 +53,7 @@ type Token =
   | { readonly t: "num"; readonly v: number }
   | { readonly t: "quote"; readonly s: string }
   | { readonly t: "var"; readonly s: string }
-  | { readonly t: "list"; readonly v: LogoList }
+  | { readonly t: "const"; readonly v: Datum }
   | { readonly t: "op"; readonly s: string }
   | { readonly t: "open" }
   | { readonly t: "close" }
@@ -61,6 +62,11 @@ type Token =
 const END: Instr = { op: "end" };
 const INFIX = "+-*/=<>";
 const EXPONENT = /^(?:\d+\.?\d*|\.\d+)e$/i;
+/**
+ * UCBLogo special forms whose last input may be left off when nothing
+ * follows on the line: `help` alone, or `help "fd`.
+ */
+const TRAILING_OPTIONAL = new Set(["help"]);
 
 /** Infix operators by precedence level, loosest first, with their primitives. */
 const LEVELS: readonly Readonly<Record<string, string>>[] = [
@@ -94,12 +100,23 @@ export function compile(list: LogoList, mode: Mode, ws: Workspace): Instr[] {
 
 function tokenize(list: LogoList): Token[] {
   const out: Token[] = [];
-  for (const item of list) {
-    if (isList(item)) out.push({ t: "list", v: item });
-    else if (typeof item === "number") out.push({ t: "num", v: item });
-    else splitWord(item, out);
-  }
+  list.forEach((item, i) => {
+    if (typeof item === "number") out.push({ t: "num", v: item });
+    else if (typeof item !== "string") out.push({ t: "const", v: item }); // a list or an array
+    else {
+      const lit = literalAt(list, i);
+      if (lit === undefined) splitWord(item, out);
+      else literalWord(item, lit, out);
+    }
+  });
   return out;
+}
+
+/** A word written with bars or backslashes: one token, never split. */
+function literalWord(w: string, firstEscaped: boolean, out: Token[]): void {
+  if (!firstEscaped && w.startsWith('"')) out.push({ t: "quote", s: w.slice(1) });
+  else if (!firstEscaped && w.startsWith(":")) out.push({ t: "var", s: w.slice(1) });
+  else out.push({ t: "word", s: w });
 }
 
 function splitWord(w: string, out: Token[]): void {
@@ -160,7 +177,7 @@ class Parser {
 
   instructions(mode: Mode): void {
     while (this.i < this.toks.length) {
-      if (this.toks[this.i]!.t === "close") throw new LogoError("unexpected ')'");
+      if (this.toks[this.i]!.t === "close") throw new LogoError("unexpected ')'", E.UNEXPECTED_PAREN);
       this.expr();
       if (mode === "stmt" || this.i < this.toks.length) this.code.push(END);
     }
@@ -181,7 +198,7 @@ class Parser {
       const t = this.toks[this.i];
       if (!t || t.t !== "op" || !Object.hasOwn(ops, t.s)) return;
       this.i++;
-      if (this.i >= this.toks.length) throw new LogoError(`not enough inputs to ${t.s}`);
+      if (this.i >= this.toks.length) throw new LogoError(`not enough inputs to ${t.s}`, E.NOT_ENOUGH_INPUTS);
       this.binary(level + 1);
       this.call(ops[t.s]!, 2);
     }
@@ -191,7 +208,7 @@ class Parser {
     const t = this.toks[this.i];
     if (t && (t.t === "neg" || (t.t === "op" && t.s === "-"))) {
       this.i++;
-      if (this.i >= this.toks.length) throw new LogoError("not enough inputs to -");
+      if (this.i >= this.toks.length) throw new LogoError("not enough inputs to -", E.NOT_ENOUGH_INPUTS);
       this.unary();
       this.call("minus", 1);
       return;
@@ -201,10 +218,10 @@ class Parser {
 
   private primary(): void {
     const t = this.toks[this.i++];
-    if (!t) throw new LogoError("not enough inputs");
+    if (!t) throw new LogoError("not enough inputs", E.NOT_ENOUGH_INPUTS);
     switch (t.t) {
       case "num":
-      case "list":
+      case "const":
         this.code.push({ op: "const", v: t.v });
         return;
       case "quote":
@@ -220,11 +237,11 @@ class Parser {
         this.paren();
         return;
       case "close":
-        throw new LogoError("unexpected ')'");
+        throw new LogoError("unexpected ')'", E.UNEXPECTED_PAREN);
       case "op":
-        throw new LogoError(`not enough inputs to ${t.s}`);
+        throw new LogoError(`not enough inputs to ${t.s}`, E.NOT_ENOUGH_INPUTS);
       case "neg":
-        throw new LogoError("not enough inputs to -");
+        throw new LogoError("not enough inputs to -", E.NOT_ENOUGH_INPUTS);
     }
   }
 
@@ -237,27 +254,37 @@ class Parser {
       this.expr();
     }
     const c = this.toks[this.i++];
-    if (!c) throw new LogoError("')' not found");
-    if (c.t !== "close") throw new LogoError("too much inside ()'s");
+    if (!c) throw new LogoError("')' not found", E.PAREN_NOT_FOUND);
+    if (c.t !== "close") throw new LogoError("too much inside ()'s", E.TOO_MUCH_IN_PARENS);
   }
 
   private procedure(name: string, parens: boolean): void {
     const key = name.toLowerCase();
-    if (key === "to") throw new LogoError("to can only be used at the top level");
+    if (key === "to") throw new LogoError("to can only be used at the top level", E.TO_IN_PROC);
+    const slot = /^\?(\d+)$/.exec(key);
+    if (slot) {
+      // ?2 is short for (? 2): input 2 of an explicit-slot template.
+      this.code.push({ op: "const", v: Number(slot[1]) });
+      this.call("?", 1);
+      return;
+    }
     const arity = this.ws.arity(key);
-    if (!arity) throw new LogoError(`I don't know how to ${name}`);
+    if (!arity) throw new LogoError(`I don't know how to ${name}`, E.DONT_KNOW);
     let n = 0;
     if (parens) {
       while (this.i < this.toks.length && this.toks[this.i]!.t !== "close") {
         this.expr();
         n++;
       }
-      if (n < arity.min) throw new LogoError(`not enough inputs to ${name}`);
-      if (n > arity.max) throw new LogoError("too much inside ()'s");
+      if (n < arity.min) throw new LogoError(`not enough inputs to ${name}`, E.NOT_ENOUGH_INPUTS);
+      if (n > arity.max) throw new LogoError("too much inside ()'s", E.TOO_MUCH_IN_PARENS);
     } else {
       for (; n < arity.dflt; n++) {
         const next = this.toks[this.i];
-        if (!next || next.t === "close") throw new LogoError(`not enough inputs to ${name}`);
+        if (!next || next.t === "close") {
+          if (n >= arity.min && TRAILING_OPTIONAL.has(key)) break;
+          throw new LogoError(`not enough inputs to ${name}`, E.NOT_ENOUGH_INPUTS);
+        }
         this.expr();
       }
     }

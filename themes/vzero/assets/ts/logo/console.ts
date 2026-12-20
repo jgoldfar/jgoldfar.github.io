@@ -14,7 +14,9 @@
  * readers announce output; the canvas has a text description, updated
  * when a program finishes; reduced motion draws instantly.
  */
+import * as params from "@params";
 import { EventQueue, type PrintKind } from "./events.ts";
+import type { Docs } from "./help.ts";
 import { Interpreter } from "./interpreter.ts";
 import { hotkeyEnabled, LOGO_HASH, setHotkeyEnabled } from "./prefs.ts";
 import { Sheet } from "./sheet.ts";
@@ -26,7 +28,21 @@ const SLICE_MS = 6;
 const MAX_QUEUE = 2000;
 const MAX_TRANSCRIPT = 1000;
 
-type LineKind = PrintKind | "echo";
+interface Example {
+  readonly title: string;
+  readonly source: string;
+}
+
+/** assets/logo/help.json and assets/logo/examples/, as enhance.html combines them. */
+interface Library {
+  readonly help: Docs;
+  readonly examples: readonly Example[];
+}
+
+function isLibrary(v: unknown): v is Library {
+  const l = v as Partial<Library> | null;
+  return !!l && Array.isArray(l.help?.topics) && Array.isArray(l.examples);
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -41,6 +57,8 @@ class LogoConsole {
   private readonly ps = el("span", "logo-console__ps", "?");
   private readonly input = el("input", "logo-console__input");
   private readonly stopButton = el("button", "logo-console__button", "Stop");
+  private readonly examplesButton = el("button", "logo-console__button logo-console__examples", "Examples");
+  private readonly examplesMenu = el("div", "logo-console__menu");
   private readonly paper = el("canvas", "logo-console__paper");
   private readonly queue = new EventQueue();
   private readonly interp: Interpreter;
@@ -48,9 +66,10 @@ class LogoConsole {
   private readonly reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly history: string[] = [];
   private historyIndex = 0;
-  private lines: [string, LineKind][] = [];
+  private lines: [string, PrintKind][] = [];
   private raf = 0;
   private greeted = false;
+  private libraryRequested = false;
 
   constructor() {
     this.interp = new Interpreter({
@@ -81,7 +100,15 @@ class LogoConsole {
     close.addEventListener("click", () => this.close());
 
     const bar = el("div", "logo-console__bar");
-    bar.append(title, hint, pref, this.stopButton, close);
+    // Shown once the examples have loaded (loadLibrary).
+    this.examplesButton.type = "button";
+    this.examplesButton.hidden = true;
+    this.examplesMenu.id = "logo-console-examples";
+    this.examplesMenu.popover = "auto";
+    this.examplesMenu.setAttribute("aria-label", "Examples");
+    this.examplesButton.popoverTargetElement = this.examplesMenu;
+
+    bar.append(title, hint, pref, this.examplesButton, this.examplesMenu, this.stopButton, close);
 
     const sprite = el("canvas", "logo-console__sprite");
     sprite.setAttribute("aria-hidden", "true");
@@ -131,6 +158,7 @@ class LogoConsole {
     this.dialog.showModal();
     this.input.focus();
     if (!this.greeted) this.greet();
+    this.loadLibrary();
   }
 
   close(): void {
@@ -171,13 +199,69 @@ class LogoConsole {
     if (text.trim() !== "" && this.history[this.history.length - 1] !== text) this.history.push(text);
     this.historyIndex = this.history.length;
     this.interp.submitLine(text);
+    this.started();
+  }
+
+  /** After input: show any output, and lock the prompt while a program runs. */
+  private started(): void {
     this.flushTranscript();
     if (this.interp.running) {
       this.input.readOnly = true;
       this.stopButton.disabled = false;
+      this.examplesButton.disabled = true;
       this.ps.textContent = "";
     }
     this.kick();
+  }
+
+  /**
+   * Fetches help descriptions and examples once, the first time the console
+   * opens, verified like the script (SRI). Until then HELP says it's loading;
+   * if it fails, HELP gives the summary only and there are no examples.
+   */
+  private loadLibrary(): void {
+    if (this.libraryRequested) return;
+    this.libraryRequested = true;
+    const src = params.library;
+    if (!src?.url || !src.sri) return;
+    this.interp.docs = "loading";
+    fetch(src.url, { integrity: src.sri })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((lib: unknown) => {
+        if (!isLibrary(lib)) throw new Error("Logo library: unexpected data");
+        this.interp.docs = lib.help;
+        this.showExamples(lib.examples);
+      })
+      .catch((e: unknown) => {
+        console.warn(e);
+        this.interp.docs = "unavailable";
+      });
+  }
+
+  private showExamples(examples: readonly Example[]): void {
+    if (examples.length === 0) return;
+    const items = examples.map((ex) => {
+      // "Tree: every branch grows..." is the button "Tree" and its description.
+      const [name = ex.title, about = ""] = ex.title.split(/:\s*/, 2);
+      const b = el("button", "logo-console__example");
+      b.type = "button";
+      b.append(el("span", "logo-console__example-name", name), el("span", "logo-console__example-about", about));
+      b.addEventListener("click", () => this.runExample(ex.source));
+      return b;
+    });
+    this.examplesMenu.replaceChildren(...items);
+    this.examplesButton.hidden = false;
+  }
+
+  /** Runs an example as if typed, line by line, so its procedures stay defined. */
+  private runExample(source: string): void {
+    this.examplesMenu.hidePopover();
+    if (this.interp.running) return;
+    this.interp.halt(); // an unfinished TO or continued line
+    this.input.value = "";
+    this.interp.load(source);
+    this.started();
+    this.input.focus();
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -221,12 +305,13 @@ class LogoConsole {
     const stopHadFocus = document.activeElement === this.stopButton;
     this.input.readOnly = false;
     this.stopButton.disabled = true;
+    this.examplesButton.disabled = false;
     this.ps.textContent = this.interp.prompt;
     this.paper.setAttribute("aria-label", this.sheet.describe());
     if (this.dialog.open && (stopHadFocus || document.activeElement === document.body)) this.input.focus();
   }
 
-  private append(text: string, kind: LineKind): void {
+  private append(text: string, kind: PrintKind): void {
     this.lines.push([text, kind]);
   }
 

@@ -246,7 +246,88 @@
   outline: none;
 }
 
+/* Examples: a popover menu (top layer, light dismiss, Esc closes it before
+   the console). Under its button where CSS anchor positioning is
+   supported; elsewhere centred, the popover default. Fades in with
+   @starting-style where supported, else simply appears. */
+.logo-console__examples {
+  anchor-name: --logo-examples;
+}
+
+.logo-console__menu {
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(26rem, 70vh);
+  overflow-y: auto;
+  padding: 0.35rem;
+  color: var(--logo-text);
+  background: var(--logo-bar);
+  border: 1px solid var(--logo-dim);
+  border-radius: 6px;
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.4);
+  font: inherit;
+  opacity: 0;
+  translate: 0 -0.3rem;
+  transition:
+    opacity 0.15s,
+    translate 0.15s,
+    overlay 0.15s allow-discrete,
+    display 0.15s allow-discrete;
+}
+
+.logo-console__menu:popover-open {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  .logo-console__menu:popover-open {
+    opacity: 0;
+    translate: 0 -0.3rem;
+  }
+}
+
+@supports (position-area: block-end) {
+  .logo-console__menu {
+    position-anchor: --logo-examples;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-inline;
+    inset: auto;
+    margin: 0.3rem 0 0;
+  }
+}
+
+.logo-console__example {
+  display: block;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  font: inherit;
+  text-align: start;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.logo-console__example:hover,
+.logo-console__example:focus-visible {
+  background: rgb(127 211 224 / 0.12);
+}
+
+.logo-console__example-name {
+  display: block;
+  font-weight: 700;
+  color: var(--logo-accent);
+}
+
+.logo-console__example-about {
+  display: block;
+  font-size: 0.875em;
+  color: var(--logo-dim);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .logo-console__menu,
   .logo-console,
   .logo-console::backdrop {
     transition: none;

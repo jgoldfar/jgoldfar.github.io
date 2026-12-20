@@ -8,7 +8,10 @@
   built here too but not linked: its URLs and SRI hashes are passed to
   enhance.ts as @params (assets/ts/params.d.ts; keys kept lowercase, as
   Hugo treats map keys case-insensitively), and the hotkey script loads
-  them on first use.
+  them on first use. The console's own data, help descriptions
+  (assets/logo/help.json) and example programs (assets/logo/examples/,
+  first line "; Title: description"), is one JSON file passed to the
+  console the same way; it fetches that when it opens.
 
   Same output on every page, so baseof.html uses partialCached.
 
@@ -18,10 +21,23 @@
 */ -}}
 {{- $dev := hugo.IsServer }}
 
+{{- $library := dict }}
+{{- with resources.Get "logo/help.json" }}
+  {{- $examples := slice }}
+  {{- range sort (resources.Match "logo/examples/*.logo") "Name" }}
+    {{- $title := strings.TrimPrefix "; " (index (split .Content "\n") 0) }}
+    {{- $examples = $examples | append (dict "title" $title "source" .Content) }}
+  {{- end }}
+  {{- $data := dict "help" (. | transform.Unmarshal) "examples" $examples }}
+  {{- with $data | jsonify | resources.FromString "logo/library.json" | minify | fingerprint }}
+    {{- $library = dict "url" .RelPermalink "sri" .Data.Integrity }}
+  {{- end }}
+{{- end }}
+
 {{- $logo := dict }}
 {{- with resources.Get "ts/logo/console.ts" }}
-  {{- $opts := dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "minify" (not $dev) }}
-  {{- if $dev }}{{ $opts = dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "sourceMap" "inline" }}{{ end }}
+  {{- $opts := dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "minify" (not $dev) "params" (dict "library" $library) }}
+  {{- if $dev }}{{ $opts = dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "sourceMap" "inline" "params" (dict "library" $library) }}{{ end }}
   {{- $js := . | js.Build $opts | fingerprint }}
   {{- with resources.Get "css/logo.css" }}
     {{- $css := . | minify | fingerprint }}

@@ -1,0 +1,9 @@
+; Flower: petals of two arcs; (flower 7) draws seven
+to petal :size
+  repeat 2 [repeat 30 [fd :size rt 3] rt 90]
+end
+to flower [:petals 12]
+  repeat :petals [petal 3.5 rt 360 / :petals]
+end
+cs
+flower

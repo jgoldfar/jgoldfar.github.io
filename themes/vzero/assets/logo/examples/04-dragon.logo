@@ -1,0 +1,11 @@
+; Dragon curve: a strip of paper folded in half, again and again
+to dragon :depth :size :sign
+  if :depth = 0 [fd :size stop]
+  lt 45 * :sign
+  dragon :depth - 1 :size / sqrt 2 1
+  rt 90 * :sign
+  dragon :depth - 1 :size / sqrt 2 -1
+  lt 45 * :sign
+end
+cs pu setxy -75 -20 rt 90 pd
+dragon 12 180 1

@@ -1,0 +1,7 @@
+; Sierpinski triangle: three half-size copies of itself
+to sierpinski :size :depth
+  if :depth = 0 [repeat 3 [fd :size rt 120] stop]
+  repeat 3 [sierpinski :size / 2 :depth - 1 fd :size rt 120]
+end
+cs pu setxy -128 -110 rt 30 pd
+sierpinski 256 5
