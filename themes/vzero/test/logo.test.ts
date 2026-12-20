@@ -524,6 +524,67 @@ const hardening: readonly (readonly [string, string, readonly string[]])[] = [
 
 for (const [name, src, expected] of hardening) check(name, transcript(src), expected);
 
+// Shallow binding (ROADMAP.md, Phase 4) ----------------------------------------
+
+const binding: readonly (readonly [string, string, readonly string[]])[] = [
+  [
+    "inputs are restored after an error",
+    'make "x 1\nto f :x\nprint :nope\nend\nf 5\nprint :x',
+    ["~ f defined", "! nope has no value in f", "! [print :nope]", "1"],
+  ],
+  ["inputs are restored after a throw", 'make "x 1\nto f :x\nthrow "out\nend\ncatch "out [f 5]\nprint :x', ["~ f defined", "1"]],
+  [
+    "a tail call still sees its caller's variables",
+    'to a :x\nlocal "y\nmake "y 7\nb\nend\nto b\nprint :x + :y\nend\na 1\nprint namep "y',
+    ["~ a defined", "~ b defined", "8", "false"],
+  ],
+  [
+    "local in a tail call hides the caller's",
+    'to r\nlocal "x\nmake "x 5\nc\nend\nto c\nlocal "x\nprint namep "x\nend\nr',
+    ["~ r defined", "~ c defined", "false"],
+  ],
+  ["local twice keeps the value", 'to f\nlocal "x\nmake "x 3\nlocal "x\nprint :x\nend\nf', ["~ f defined", "3"]],
+  ["template inputs are restored", 'make "x 1\nprint apply [[x] :x * 2] [21]\nprint :x', ["42", "1"]],
+  [
+    "make reaches the innermost binding",
+    'make "v 1\nto f :v\ng\nprint :v\nend\nto g\nmake "v 2\nend\nf 9\nprint :v',
+    ["~ f defined", "~ g defined", "2", "1"],
+  ],
+];
+
+for (const [name, src, expected] of binding) check(name, transcript(src), expected);
+
+/** The trail's length (internal), to show loops through tail calls stay bounded. */
+const trail = (vm: Interpreter): number => (vm as unknown as { trailNames: unknown[] }).trailNames.length;
+
+/** Runs `line` in slices, returning the longest the trail got. */
+function maxTrail(setup: string, line: string): number {
+  const { vm } = session();
+  for (const l of setup.split("\n")) {
+    vm.submitLine(l);
+    finish(vm);
+  }
+  vm.submitLine(line);
+  let most = 0;
+  for (let i = 0; i < 20 && vm.step(performance.now() + 2) === "running"; i++) most = Math.max(most, trail(vm));
+  vm.halt();
+  check(`halt restores every binding (${line})`, trail(vm), 0);
+  return most;
+}
+
+check(
+  "mutual tail recursion through different names stays bounded",
+  maxTrail('to ping :a\nif :a = 0 [output "done]\noutput pong :a - 1\nend\nto pong :b\noutput ping :b\nend', "ignore ping 10000000") <= 2,
+  true,
+);
+check(
+  "output tail calls from inside FOR stay bounded",
+  // 3: a new FOR saves :i just before the tail call compacts it away.
+  maxTrail('to f :n\nfor [i 1 1] [if :n > 0 [output f :n - 1]]\noutput "end\nend', "ignore f 10000000") <= 3,
+  true,
+);
+check("a tail-recursive loop with a local stays bounded", maxTrail('to loop :n\nlocal "t\nmake "t :n\nloop :n + 1\nend', "loop 1") <= 2, true);
+
 // Adapted from jslogo (Apache-2.0; notice and changes in jslogo-cases.ts).
 for (const [name, src, expected] of jslogoCases) check(`jslogo: ${name}`, transcript(src), expected);
 

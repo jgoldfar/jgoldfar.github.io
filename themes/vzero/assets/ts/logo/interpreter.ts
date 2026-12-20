@@ -15,7 +15,14 @@
  *    run in constant space.
  *
  * Variables are dynamically scoped, as in UCBLogo: a procedure sees its
- * callers' variables.
+ * callers' variables. They are shallow-bound: one table holds each name's
+ * current value, so reading a variable is one lookup however deep the
+ * recursion. A frame that binds names (a procedure's inputs and LOCALs,
+ * FOR's variable, a named-slot template's inputs) is an "owner": it saves
+ * the values it hides on the trail, an undo log, and every way frames
+ * leave (`cut`) restores them. A tail call's callee takes over the caller's
+ * part of the trail, so re-binding a name it already saved costs nothing
+ * and recursive loops stay in constant space.
  *
  * Loops whose bodies and conditions are Logo lists (WHILE, FOR, COND...) are
  * LOOP frames driven by a small state machine (a `Driver`, primitives.ts),
@@ -87,11 +94,10 @@ type Slot = Datum | typeof NOTHING;
 
 /** A LOCAL variable that hasn't been given a value yet. */
 const UNBOUND: unique symbol = Symbol("unbound");
+type Value = Datum | typeof UNBOUND;
 
-class Scope {
-  readonly vars = new Map<string, Datum | typeof UNBOUND>();
-  constructor(readonly parent: Scope | null) {}
-}
+/** On the trail: the name had no value at all before it was bound. */
+const ABSENT: unique symbol = Symbol("absent");
 
 const TOP = 0; // a line typed at the prompt
 const PROC = 1; // a user procedure, line by line
@@ -137,11 +143,17 @@ class Frame {
   expr = false;
   // CATCH
   tag = "";
+  // Owners (PROC, FOR's LOOP, a named-slot template's LIST)
+  /** Trail height where this owner's saved values begin. */
+  trailBase = 0;
+  /** Names saved on the trail since trailBase; null if not an owner. */
+  saved: readonly string[] | null = null;
+  /** Names this activation bound itself (inputs, LOCALs): LOCAL skips them. */
+  own: readonly string[] = [];
 
   constructor(
     readonly kind: Kind,
     public code: readonly Instr[],
-    readonly scope: Scope,
     readonly base: number,
   ) {}
 }
@@ -155,7 +167,11 @@ export class Interpreter implements Workspace {
   generation = 0;
   readonly turtle: Turtle;
   private readonly procs = new Map<string, Procedure>();
-  private readonly globals = new Scope(null);
+  /** Every variable's current value (shallow binding). */
+  private readonly values = new Map<string, Value>();
+  /** The trail: names, and the values their binding hid (parallel arrays). */
+  private readonly trailNames: string[] = [];
+  private readonly trailOld: (Value | typeof ABSENT)[] = [];
   private frames: Frame[] = [];
   private stack: Slot[] = [];
   private noOutputFrom = "";
@@ -225,7 +241,7 @@ export class Interpreter implements Workspace {
       if (typeof head === "string" && head.toLowerCase() === "to") {
         this.beginDefinition(line);
       } else if (line.length > 0) {
-        this.frames.push(new Frame(TOP, compile(line, "stmt", this), this.globals, 0));
+        this.frames.push(new Frame(TOP, compile(line, "stmt", this), 0));
       }
     } catch (e) {
       this.queued = [];
@@ -311,7 +327,7 @@ export class Interpreter implements Workspace {
   /** Abandons the running program, an unfinished TO, and continued lines. */
   halt(): void {
     this.flushLine();
-    this.frames = [];
+    this.cut(0);
     this.stack = [];
     this.pending = [];
     this.queued = [];
@@ -372,7 +388,7 @@ export class Interpreter implements Workspace {
         const e = fromEngine(thrown);
         if (!this.caught(e)) {
           this.report(e);
-          this.frames = [];
+          this.cut(0);
           this.stack = [];
           this.queued = [];
           return "idle";
@@ -385,8 +401,126 @@ export class Interpreter implements Workspace {
     return this.frames[this.frames.length - 1]!;
   }
 
-  private scope(): Scope {
-    return this.frames.length > 0 ? this.top().scope : this.globals;
+  // Frames and bindings -------------------------------------------------------
+
+  /**
+   * Removes frames[k] and everything above it, restoring the values their
+   * owners hid. Every way frames leave goes through here, so no exit
+   * (STOP, OUTPUT, THROW, an error, Stop) can leave a local behind. Owners
+   * bind only while innermost, so the lowest removed owner's trailBase is
+   * where all the removed bindings begin.
+   */
+  private cut(k: number): void {
+    if (k === this.frames.length - 1) {
+      // The common case, one frame finishing: pop() is cheaper in V8 than
+      // shrinking the array through its length.
+      const f = this.frames.pop()!;
+      if (f.saved !== null) this.unbindTo(f.trailBase);
+      return;
+    }
+    for (let i = k; i < this.frames.length; i++) {
+      const f = this.frames[i]!;
+      if (f.saved !== null) {
+        this.unbindTo(f.trailBase);
+        break;
+      }
+    }
+    this.frames.length = k;
+  }
+
+  private unbindTo(height: number): void {
+    const { values, trailNames, trailOld } = this;
+    for (let i = trailNames.length - 1; i >= height; i--) {
+      const old = trailOld[i]!;
+      if (old === ABSENT) values.delete(trailNames[i]!);
+      else values.set(trailNames[i]!, old);
+    }
+    trailNames.length = height;
+    trailOld.length = height;
+  }
+
+  /**
+   * For a tail call: removes frames[index] (the procedure being replaced)
+   * and those above it *without* restoring their bindings, which the callee
+   * inherits (it must still see them: scope is dynamic). Returns the names
+   * saved in that stretch of the trail, the callee's `saved`. With other
+   * owners among the removed frames (`output f :x` inside FOR or a
+   * template), their entries are compacted to the first per name (the value
+   * from before the replaced procedure), so loops through them stay bounded.
+   */
+  private takeOver(index: number): readonly string[] {
+    const replaced = this.frames[index]!;
+    let saved = replaced.saved!;
+    let merged = false;
+    for (let i = index + 1; i < this.frames.length; i++) {
+      const more = this.frames[i]!.saved;
+      if (more === null) continue;
+      merged = true;
+      for (const n of more) if (!saved.includes(n)) saved = [...saved, n];
+    }
+    if (merged) this.compactTrail(replaced.trailBase);
+    this.frames.length = index;
+    return saved;
+  }
+
+  private compactTrail(from: number): void {
+    const { trailNames, trailOld } = this;
+    const seen = new Set<string>();
+    let w = from;
+    for (let i = from; i < trailNames.length; i++) {
+      const n = trailNames[i]!;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      trailNames[w] = n;
+      trailOld[w] = trailOld[i]!;
+      w++;
+    }
+    trailNames.length = w;
+    trailOld.length = w;
+  }
+
+  /** Makes `f` an owner, its bindings starting at the current trail height. */
+  private makeOwner(f: Frame, saved: readonly string[] = []): void {
+    f.trailBase = this.trailNames.length;
+    f.saved = saved;
+  }
+
+  /** Binds `name` in owner `f` (the innermost), saving what it hides once. */
+  private bind(f: Frame, name: string, value: Value): void {
+    if (!f.saved!.includes(name)) {
+      this.save(name);
+      f.saved = [...f.saved!, name];
+    }
+    this.values.set(name, value);
+  }
+
+  private save(name: string): void {
+    this.trailNames.push(name);
+    const old = this.values.get(name); // the table never holds undefined
+    this.trailOld.push(old === undefined ? ABSENT : old);
+  }
+
+  /**
+   * Makes new frame `f` an owner binding `names` to `vals`: nothing is saved
+   * in its stretch yet, so each name is saved without checking (and `names`
+   * itself, shared and never changed, becomes its saved list).
+   */
+  private bindFresh(f: Frame, names: readonly string[], vals: readonly Value[]): void {
+    this.makeOwner(f, names);
+    for (let i = 0; i < names.length; i++) {
+      const n = names[i]!;
+      this.save(n);
+      this.values.set(n, vals[i]!);
+    }
+  }
+
+  /** The innermost owner, which LOCAL binds in; null at top level. */
+  private owner(): Frame | null {
+    for (let i = this.frames.length - 1; i >= 0; i--) {
+      const f = this.frames[i]!;
+      if (f.saved !== null) return f;
+    }
+    return null;
   }
 
   private call(ins: CallInstr): void {
@@ -449,62 +583,67 @@ export class Interpreter implements Workspace {
     if (args.length < proc.arity.min) throw new LogoError(`not enough inputs to ${proc.name}`, E.NOT_ENOUGH_INPUTS);
     if (args.length > proc.arity.max) throw new LogoError(`too many inputs to ${proc.name}`, E.TOO_MUCH_IN_PARENS);
     const caller = this.top();
-    let parent = caller.scope;
-    let base = this.stack.length;
-    let replaced: Frame | null = null;
     let mustOutput = false;
-    const target = this.outputTarget();
+    let target = this.outputTarget();
     if (target >= 0) {
       // output f :x: the callee's value is the caller's output, so the callee
       // takes over the caller's frame. It must output something.
-      replaced = this.frames[target]!;
-      this.frames.length = target;
       mustOutput = true;
     } else if (this.atTail(caller)) {
       // Tail call: the callee finishes the caller's work, so the caller's
       // frame goes. The caller's END would have rejected an output; the
       // callee's frame inherits that check.
-      this.frames.pop();
-      replaced = caller;
+      target = this.frames.length - 1;
     } else if (this.frames.length >= MAX_DEPTH) {
       throw new LogoError("Stack overflow", E.STACK_OVERFLOW);
     }
-    if (replaced) {
-      base = replaced.base;
-      this.stack.length = base;
-      // Drop the caller's variables from the chain when the callee's own
-      // inputs hide all of them (e.g. self-recursion), so loops written as
-      // recursion run in constant memory.
-      if (hides(proc.params, parent)) parent = parent.parent ?? this.globals;
-    }
-    const scope = new Scope(parent);
-    const vars = scope.vars;
+
+    // The inputs' values, in the order of proc.params.
     const nreq = proc.required.length;
-    proc.required.forEach((p, i) => vars.set(p, args[i]!));
-    let lines = proc.lines;
-    if (proc.optional.length > 0) {
-      const given = args.length - nreq;
-      proc.optional.forEach((o, i) => vars.set(o.name, i < given ? args[nreq + i]! : UNBOUND));
-      if (given < proc.optional.length) lines = [...proc.defaults.slice(Math.max(given, 0)), ...lines];
+    const nopt = proc.optional.length;
+    const given = args.length - nreq; // optional inputs given (and rest)
+    let vals: readonly Value[] = args; // the common case: required inputs only
+    if (nopt > 0 || proc.rest !== null) {
+      const v: Value[] = args.slice(0, nreq);
+      for (let i = 0; i < nopt; i++) v.push(i < given ? args[nreq + i]! : UNBOUND);
+      if (proc.rest !== null) v.push(args.slice(nreq + nopt));
+      vals = v;
     }
-    if (proc.rest !== null) vars.set(proc.rest, args.slice(nreq + proc.optional.length));
-    const f = new Frame(PROC, [], scope, base);
-    f.proc = proc;
-    f.lines = lines;
-    if (replaced) {
+    let lines = proc.lines;
+    if (given < nopt) lines = [...proc.defaults.slice(Math.max(given, 0)), ...lines];
+
+    const params = proc.params;
+    let f: Frame;
+    if (target >= 0) {
+      const replaced = this.frames[target]!;
+      const saved = this.takeOver(target);
+      this.stack.length = replaced.base;
+      const nf = new Frame(PROC, [], replaced.base);
+      nf.trailBase = replaced.trailBase;
+      nf.saved = saved;
+      // Names the replaced frames already saved are just overwritten: the
+      // value from before them is on the trail once (constant space).
+      for (let i = 0; i < params.length; i++) this.bind(nf, params[i]!, vals[i]!);
+      f = nf;
       // In statement position (not OUTPUT's input) the caller's END would
       // have rejected a value, so the callee must not output one.
-      f.check = mustOutput ? replaced.check : true;
-      f.mustOutput = mustOutput || replaced.mustOutput;
-      f.origin = this.placeOf(replaced);
+      nf.check = mustOutput ? replaced.check : true;
+      nf.mustOutput = mustOutput || replaced.mustOutput;
+      nf.origin = this.placeOf(replaced);
+    } else {
+      f = new Frame(PROC, [], this.stack.length);
+      this.bindFresh(f, params, vals);
     }
+    f.own = params;
+    f.proc = proc;
+    f.lines = lines;
     this.frames.push(f); // its first line compiles in finish(), so errors name it
   }
 
   private finish(f: Frame): void {
     switch (f.kind) {
       case TOP:
-        this.frames.pop();
+        this.cut(this.frames.length - 1);
         this.stack.length = 0;
         if (this.frames.length === 0) this.flushLine();
         return;
@@ -522,7 +661,7 @@ export class Interpreter implements Workspace {
         let v = this.stack.length > f.base ? this.stack.pop()! : NOTHING;
         if (v === NOTHING && f.code.length === 0) this.noOutputFrom = f.label;
         if (f.wrap) v = v === NOTHING ? [] : [v];
-        this.frames.pop();
+        this.cut(this.frames.length - 1);
         this.stack.length = f.base;
         this.stack.push(v);
         return;
@@ -533,7 +672,7 @@ export class Interpreter implements Workspace {
           f.pc = 0;
           return;
         }
-        this.frames.pop();
+        this.cut(this.frames.length - 1);
         this.stack.length = f.base;
         this.nothing("repeat");
         return;
@@ -549,7 +688,7 @@ export class Interpreter implements Workspace {
   /** Returns from the procedure frame at `index` (and everything above it). */
   private leave(index: number, value: Slot): void {
     const f = this.frames[index]!;
-    this.frames.length = index;
+    this.cut(index);
     this.stack.length = f.base;
     if (value === NOTHING) {
       this.noOutputFrom = f.proc!.name;
@@ -604,7 +743,7 @@ export class Interpreter implements Workspace {
 
   private unwindTo(index: number, value: Slot, from: string): void {
     const f = this.frames[index]!;
-    this.frames.length = index;
+    this.cut(index);
     this.stack.length = f.base;
     if (value === NOTHING) this.nothing(from);
     else this.stack.push(value);
@@ -664,41 +803,42 @@ export class Interpreter implements Workspace {
   }
 
   lookup(name: string): Datum {
-    for (let s: Scope | null = this.scope(); s; s = s.parent) {
-      const v = s.vars.get(name);
-      if (v === UNBOUND) break;
-      if (v !== undefined) return v;
-    }
-    throw new LogoError(`${name} has no value`, E.NO_VALUE);
+    const v = this.values.get(name);
+    if (v === undefined || v === UNBOUND) throw new LogoError(`${name} has no value`, E.NO_VALUE);
+    return v;
   }
 
   hasValue(name: string): boolean {
-    for (let s: Scope | null = this.scope(); s; s = s.parent) {
-      const v = s.vars.get(name);
-      if (v !== undefined) return v !== UNBOUND;
-    }
-    return false;
+    const v = this.values.get(name);
+    return v !== undefined && v !== UNBOUND;
   }
 
-  /** MAKE: the innermost existing variable of that name, else a global. */
+  /**
+   * MAKE: the innermost variable of that name (shallow binding: the one in
+   * the table), else a new global, which no trail entry will remove.
+   */
   setVar(name: string, value: Datum): void {
-    for (let s: Scope | null = this.scope(); s; s = s.parent) {
-      if (s.vars.has(name)) {
-        s.vars.set(name, value);
-        return;
-      }
-    }
-    this.globals.vars.set(name, value);
+    this.values.set(name, value);
   }
 
+  /** LOCAL: a variable of the innermost owner's, with no value yet. */
   declareLocal(name: string): void {
-    const s = this.scope();
-    if (!s.vars.has(name)) s.vars.set(name, UNBOUND);
+    const f = this.owner();
+    if (f === null) {
+      // At top level LOCAL makes a global, as UCBLogo does.
+      if (!this.values.has(name)) this.values.set(name, UNBOUND);
+      return;
+    }
+    if (f.own.includes(name)) return; // already this activation's
+    f.own = [...f.own, name];
+    this.bind(f, name, UNBOUND);
   }
 
   /** A variable of the running loop's own (FOR's counter). */
   setLoopVar(name: string, value: Datum): void {
-    this.top().scope.vars.set(name, value);
+    const f = this.top();
+    if (!f.own.includes(name)) f.own = [...f.own, name];
+    this.bind(f, name, value);
   }
 
   repeat(total: number, body: LogoList): void {
@@ -706,7 +846,7 @@ export class Interpreter implements Workspace {
       this.nothing("repeat");
       return;
     }
-    const f = new Frame(REPEAT, compile(body, "stmt", this), this.scope(), this.stack.length);
+    const f = new Frame(REPEAT, compile(body, "stmt", this), this.stack.length);
     f.count = 1;
     f.total = total;
     this.frames.push(f);
@@ -731,14 +871,29 @@ export class Interpreter implements Workspace {
       caller.pc = 0;
       return;
     }
-    this.pushList(LIST, list, label, caller.scope);
+    this.pushList(LIST, list, label);
   }
 
-  private pushList(kind: typeof LIST | typeof CATCH, list: LogoList, label: string, scope: Scope, tag = ""): Frame {
-    const f = new Frame(kind, [], scope, this.stack.length);
+  /**
+   * Pushes a LIST or CATCH frame. With `names`, it's an owner binding them
+   * to `args` (a named-slot template's inputs).
+   */
+  private pushList(
+    kind: typeof LIST | typeof CATCH,
+    list: LogoList,
+    label: string,
+    tag = "",
+    names?: readonly string[],
+    args?: readonly Datum[],
+  ): Frame {
+    const f = new Frame(kind, [], this.stack.length);
     f.label = label;
     f.tag = tag;
     this.frames.push(f);
+    if (names) {
+      this.bindFresh(f, names, args!);
+      f.own = names;
+    }
     // Compiled once pushed, so CATCH "ERROR also catches errors in parsing it.
     f.code = compile(list, "expr", this);
     return f;
@@ -746,16 +901,19 @@ export class Interpreter implements Workspace {
 
   /** RUNRESULT: [value], or [] if the list outputs nothing. */
   runResult(list: LogoList): void {
-    this.pushList(LIST, list, "runresult", this.scope()).wrap = true;
+    this.pushList(LIST, list, "runresult").wrap = true;
   }
 
-  /** Starts a loop: the driver is called at once, with undefined. */
+  /**
+   * Starts a loop: the driver is called at once, with undefined. With
+   * `ownScope` the loop is an owner, for a variable of its own (FOR's).
+   */
   loop(label: string, driver: Driver, ownScope = false): void {
-    const s = this.scope();
-    const f = new Frame(LOOP, [], ownScope ? new Scope(s) : s, this.stack.length);
+    const f = new Frame(LOOP, [], this.stack.length);
     f.label = label;
     f.driver = driver;
     this.frames.push(f);
+    if (ownScope) this.makeOwner(f);
     this.advance(f, undefined);
   }
 
@@ -767,14 +925,14 @@ export class Interpreter implements Workspace {
       f.pc = 0;
       return;
     }
-    this.frames.pop();
+    this.cut(this.frames.length - 1);
     this.stack.length = f.base;
     if (next === null) this.nothing(f.label);
     else this.runList(next.tail, f.label);
   }
 
   catchList(tag: string, list: LogoList): void {
-    this.pushList(CATCH, list, "catch", this.scope(), tag.toLowerCase());
+    this.pushList(CATCH, list, "catch", tag.toLowerCase());
   }
 
   throwTag(tag: string, value: Datum | undefined): void {
@@ -831,12 +989,10 @@ export class Interpreter implements Workspace {
       const names = head.map((n) => paramName(label, n));
       if (args.length < names.length) throw new LogoError(`not enough inputs to ${label}`, E.NOT_ENOUGH_INPUTS);
       if (args.length > names.length) throw new LogoError(`too many inputs to ${label}`, E.TOO_MUCH_IN_PARENS);
-      const scope = new Scope(this.scope());
-      names.forEach((n, i) => scope.vars.set(n, args[i]!));
-      this.pushList(LIST, body, label, scope);
+      this.pushList(LIST, body, label, "", names, args);
       return;
     }
-    this.pushList(LIST, template, label, this.scope()).slots = args;
+    this.pushList(LIST, template, label).slots = args;
   }
 
   /** ? and ?n: input n (from 1) of the innermost explicit-slot template. */
@@ -899,11 +1055,6 @@ function fromEngine(e: unknown): unknown {
   return /stack|recursion/i.test(e.message)
     ? new LogoError("Stack overflow", E.STACK_OVERFLOW)
     : new LogoError("out of space", E.OUT_OF_SPACE);
-}
-
-function hides(params: readonly string[], scope: Scope): boolean {
-  for (const name of scope.vars.keys()) if (!params.includes(name)) return false;
-  return true;
 }
 
 interface Params {
