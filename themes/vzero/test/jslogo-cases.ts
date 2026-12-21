@@ -235,6 +235,127 @@ export const jslogoCases: readonly (readonly [string, string, readonly string[]]
     ['invoke [[x] print (list "invoke :x :x)] [[x] print (list "invoke :x :x)]'],
   ],
 
+  // Phase 5 primitives (cases restored with them, 2026-12-20). Changed:
+  // ?REST procedures take the input FOREACH/FILTER/FIND give them, and
+  // FOREACH's doesn't output (UCBLogo rejects both; jslogo doesn't).
+  ["mdarray", "show mdarray [2 2]\nshow mdarray [2 2 2]\nshow (mdarray [2 2] 0)", ["{{[] []} {[] []}}", "{{{[] []} {[] []}} {{[] []} {[] []}}}", "{{[] []}@0 {[] []}@0}@0"]],
+  ["mditem", "show mditem [1 1] mdarray [1 1]\nshow mditem [0 0] (mdarray [1 1] 0)\nshow mditem [1] mdarray [1 1]", ["[]", "[]", "{[]}"]],
+  ["mditem out of bounds", "show mditem [0 1] mdarray [1 1]\nshow mditem [1 2] mdarray [1 1]", ["! mditem doesn't like [0 1] as input", "! mditem doesn't like [1 2] as input"]],
+  ["mdsetitem", 'make "a mdarray [2 2]\nmdsetitem [1 1] :a 1\nmdsetitem [1 2] :a 2\nmdsetitem [2 1] :a 3\nmdsetitem [2 2] :a 4\nshow :a', ["{{1 2} {3 4}}"]],
+  ["mdsetitem changes the array itself", 'make "a mdarray [1 1]\nmake "b :a\nmdsetitem [1 1] :a 2\nshow mditem [1 1] :b', ["2"]],
+  ["mdsetitem refuses a circular array", 'make "a mdarray [1 1]\nmdsetitem [1 1] :a :a', ["! mdsetitem doesn't like {{[]}} as input"]],
+  ["mdsetitem needs arrays", 'mdsetitem [1 1] "x 0\nmdsetitem [1 1] {"x} 0', ["! mdsetitem doesn't like x as input", '! mdsetitem doesn\'t like "x as input']],
+  ["parse and runparse of a word", 'show parse "1+\\(2\\ *\\ 3\\)\nshow runparse "1+\\(2\\ *\\ 3\\)', ["[1+(2 * 3)]", "[1 + ( 2 * 3 )]"]],
+  [
+    "radian trigonometry",
+    "show radarctan 1\nshow 2*(radarctan 0 1)\nshow radsin 0.5235987755982988\nshow radcos 1.0471975511965976",
+    ["0.785398163397448", "3.14159265358979", "0.5", "0.5"],
+  ],
+  [
+    "rerandom",
+    'rerandom\nmake "x random 100\nrerandom\nmake "y random 100\nshow :x - :y\n(rerandom 123)\nmake "x random 100\n(rerandom 123)\nmake "y random 100\nshow :x - :y',
+    ["0", "0"],
+  ],
+  [
+    "bitand bitor bitxor",
+    "show bitand 1 2\nshow bitand 7 2\nshow (bitand 7 11 15)\nshow bitor 1 2\nshow bitor 7 2\nshow (bitor 1 2 4)\nshow bitxor 1 2\nshow bitxor 7 2\nshow (bitxor 1 2 7)",
+    ["0", "2", "3", "3", "7", "7", "3", "5", "4"],
+  ],
+  ["bitnot", "show bitnot 0\nshow bitnot -1\nshow bitand (bitnot 123) 123", ["-1", "0", "0"]],
+  [
+    "ashift and lshift",
+    "show ashift 1 2\nshow ashift 8 -2\nshow lshift 1 2\nshow lshift 8 -2\nshow ashift -1024 -1\nshow ashift -1 -1\nshow lshift -1 -1",
+    ["4", "2", "4", "2", "-512", "-1", "2147483647"],
+  ],
+  [".maybeoutput", 'to foo\n.maybeoutput 5\nend\nshow foo\nto bar\n.maybeoutput make "c 0\nend\nbar', ["~ foo defined", "5", "~ bar defined"]],
+  ["backquote", "show `[foo baz ,[bf [a b c]] garply ,@[bf [a b c]]]", ["[foo baz [b c] garply b c]"]],
+  ["backquote makes quoted words and variables", 'make "n "x\nshow `[",:n]\nshow `[:,:n]', ['["x]', "[:x]"]],
+  ["backquote of a word", 'make "foo "BAR\nshow ` [ ,:foo ]\nshow ` [ , :foo ]\nshow ` [ ,[:foo] ]', ["[BAR]", "[BAR]", "[BAR]"]],
+  [
+    "backquote of a list",
+    'make "foo [1 2 3]\nshow ` [ ,:foo ]\nshow ` [ , :foo ]\nshow ` [ ,@:foo ]\nshow ` [ ,@ :foo ]',
+    ["[[1 2 3]]", "[[1 2 3]]", "[1 2 3]", "[1 2 3]"],
+  ],
+  [
+    "foreach a procedure or a template",
+    'make "x 0\nto addx :a\nmake "x :x+:a\nend\nforeach [ 1 2 3 4 5 ] "addx\nshow :x\nforeach [ 1 2 3 4 5 ] [addx ?]\nshow :x',
+    ["~ addx defined", "15", "30"],
+  ],
+  ["foreach with ? and #", 'make "x (word)\nforeach [ a b c ] [ make "x (word :x ? # ", ) ]\nshow :x', ["a1,b2,c3,"]],
+  [
+    "foreach with named-slot templates",
+    'make "x 0\nforeach [ 1 2 3 4 5 ] [[n] make "x :x + :n]\nforeach [ 1 2 3 4 5 ] [[n] [make "x :x + :n]]\nshow :x',
+    ["30"],
+  ],
+  ["foreach and ?rest", 'make "s []\nto note :v\nqueue "s ?rest\nend\nforeach [31 32 33 34] "note\nshow :s', ["~ note defined", "[[32 33 34] [33 34] [34] []]"]],
+  ["map a procedure", 'to double :x\noutput :x * 2\nend\nshow map "double [ 1 2 3 ]\nshow map [double ?] [ 1 2 3 ]', ["~ double defined", "[2 4 6]", "[2 4 6]"]],
+  [
+    "map templates",
+    "show map [? * ?] [2 3 4 5]\nshow map [[x] [output :x * :x]] [2 3 4 5]\nshow map [? * #] [2 3 4 5]\nshow map [[x] :x * #] [2 3 4 5]\nshow map [[x] [output :x * #]] [2 3 4 5]",
+    ["[4 9 16 25]", "[4 9 16 25]", "[2 6 12 20]", "[2 6 12 20]", "[2 6 12 20]"],
+  ],
+  ["# in a procedure map calls", 'to foo :a\noutput (word :a #)\nend\nshow map "foo [ 7 8 9 ]', ["~ foo defined", "[71 82 93]"]],
+  ["map and ?rest", "show map [?rest] [1 2 3 4]\nshow (map [?rest] [5 6] [7 8])", ["[[2 3 4] [3 4] [4] []]", "[[6] []]"]],
+  [
+    "map several lists",
+    'show (map "sum [1 2 3] [40 50 60] [700 800 900])\nshow (map "item [2 1 2 3] [john paul george ringo])',
+    ["[741 852 963]", "[o p e n]"],
+  ],
+  [
+    "map.se",
+    'show map.se [? * #] [2 3 4 5]\nshow map.se [?rest] [1 2 3 4]\nshow (map.se [?rest] [5 6] [7 8])\nshow (map.se "sum [1 2 3] [40 50 60] [700 800 900])',
+    ["[2 6 12 20]", "[2 3 4 3 4 4]", "[6]", "[741 852 963]"],
+  ],
+  [
+    "filter",
+    'show filter "numberp [ 1 "a 2 "b ]\nshow filter [numberp ?] [ 1 "a 2 "b ]\nshow filter [(modulo # 2) <> 0] [ a b c d e f ]',
+    ["[1 2]", "[1 2]", "[a c e]"],
+  ],
+  [
+    "filter and ?rest",
+    'make "s []\nto note :v\nqueue "s ?rest\noutput "true\nend\nignore filter "note [11 12 13 14]\nshow :s',
+    ["~ note defined", "[[12 13 14] [13 14] [14] []]"],
+  ],
+  [
+    "find",
+    'show find "numberp (list "a "b "c 4 "e "f )\nshow find "numberp (list "a "b "c "d "e "f )\nshow find [? > 5] [2 4 6 8]\nshow find [# = 3] [2 4 6 8]\nshow find [[x] :x > 5] [2 4 6 8]\nshow find [[x] [output :x > 5]] [2 4 6 8]',
+    ["4", "[]", "6", "6", "6", "6"],
+  ],
+  ["find with # in a procedure", 'to third :x\noutput # = 3\nend\nshow find "third [2 4 6 8]', ["~ third defined", "6"]],
+  [
+    "find and ?rest",
+    'make "s []\nto note :v\nqueue "s ?rest\noutput "false\nend\nignore find "note [21 22 23 24]\nshow :s',
+    ["~ note defined", "[[22 23 24] [23 24] [24] []]"],
+  ],
+  [
+    "reduce",
+    'show reduce "sum [ 1 2 3 4 ]\nshow (reduce [?1] [ 1 2 3 4 ])\nshow (reduce [?2] [ 1 2 3 4 ])\nshow (reduce [?1 * ?2] [ 1 2 3 4 ])\nshow (reduce [?1 - ?2] [ 1 2 3 4 ])\nshow reduce [[x y] :x + :y] [ 1 2 3 4 ]\nshow reduce [[x y] [output :x + :y]] [ 1 2 3 4 ]',
+    ["10", "1", "4", "24", "-2", "10", "10"],
+  ],
+  [
+    "crossmap",
+    'show (crossmap "word [a b c] [1 2 3 4])\nshow (crossmap "word [a b] [1 2])\nshow crossmap "word [[a b] [1 2]]\nshow crossmap [?1 * ?2 * ?3] [[2 3] [4 5] [6 7]]\nshow crossmap [[x y z] :x * :y * :z] [[2 3] [4 5] [6 7]]',
+    ["[a1 a2 a3 a4 b1 b2 b3 b4 c1 c2 c3 c4]", "[a1 a2 b1 b2]", "[a1 a2 b1 b2]", "[48 56 60 70 72 84 90 105]", "[48 56 60 70 72 84 90 105]"],
+  ],
+  [
+    "a quine",
+    'invoke [[x] print (list "invoke :x :x)] [[x] print (list "invoke :x :x)]',
+    ['invoke [[x] print (list "invoke :x :x)] [[x] print (list "invoke :x :x)]'],
+  ],
+  [
+    "template errors",
+    '(map "show {})\n(map "sum [1 2] [1])\nmap "nosuch [ 1 2 ]\nforeach [ 1 2 ] "nosuch\nfilter "nosuch [ 1 2 ]\nfind "nosuch [ 1 2 ]\nreduce "nosuch [ 1 2 ]',
+    [
+      "! map doesn't like {} as input",
+      "! map doesn't like [1] as input",
+      "! I don't know how to nosuch",
+      "! I don't know how to nosuch",
+      "! I don't know how to nosuch",
+      "! I don't know how to nosuch",
+      "! I don't know how to nosuch",
+    ],
+  ],
+
   // Error messages, in UCBLogo's words
   ["no output", "to foo\nend\nshow foo", ["~ foo defined", "! foo didn't output to show"]],
   ["mismatched closers", "show [1 2 }\nshow {1 2 ]", ["! unexpected '}'", "! unexpected ']'"]],

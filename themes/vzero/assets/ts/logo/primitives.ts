@@ -756,7 +756,8 @@ for (const [names, when] of [["iftrue ift", true], ["iffalse iff", false]] as co
 }
 control("run", (vm, a, n) => vm.runList(runnable(a[0]!, n), n), 1);
 control("runresult", (vm, a, n) => vm.runResult(runnable(a[0]!, n)), 1);
-fn("runparse", (vm, a, n) => vm.runparse(runnable(a[0]!, n)), 1);
+// A word is read as a typed line first: runparse "|fd 10| is [fd 10].
+fn("runparse", (vm, a, n) => vm.runparse(isList(a[0]!) ? a[0]! : read(word(n, a[0]!))), 1);
 fn("ignore", () => undefined, 1);
 control("stop", (vm) => vm.stopProcedure(), 0);
 control("output op", (vm, a) => vm.output(a[0]!), 1);
@@ -918,13 +919,32 @@ fn("?", (vm, a, n) => vm.slot(a.length > 0 ? int(n, a[0]!) : 1), 0, 0, 1);
 // (LoopStep "apply"), so a template that draws animates, Stop works, and
 // templates can be procedure names, [[x] ...] or [? ...] as for APPLY.
 
+interface Members {
+  readonly items: readonly Datum[];
+  readonly word: boolean;
+  /** ?REST: what follows member k (a list or a word, like the data). */
+  restAt(k: number): Datum;
+}
+
 /** A data input: a list's members or a word's characters. */
-function members(name: string, v: Datum): { readonly items: readonly Datum[]; readonly word: boolean } {
-  return isList(v) ? { items: v.toArray(), word: false } : { items: word(name, v).split(""), word: true };
+function members(name: string, v: Datum): Members {
+  if (isList(v)) {
+    // The rests are BUTFIRSTs, which share the list: O(1) each.
+    const items: Datum[] = [];
+    const rests: LogoList[] = [];
+    for (let c = v; c.length > 0; ) {
+      items.push(c.at(0)!);
+      c = c.rest();
+      rests.push(c);
+    }
+    return { items, word: false, restAt: (k) => rests[k]! };
+  }
+  const s = word(name, v);
+  return { items: s.split(""), word: true, restAt: (k) => s.slice(k + 1) };
 }
 
 /** Several data inputs (MAP, FOREACH), which must be the same length. */
-function parallel(name: string, inputs: readonly Datum[]): { readonly data: ReturnType<typeof members>[]; readonly len: number } {
+function parallel(name: string, inputs: readonly Datum[]): { readonly data: Members[]; readonly len: number } {
   const data = inputs.map((d) => members(name, d));
   const len = data[0]!.items.length;
   data.forEach((d, j) => {
@@ -951,7 +971,7 @@ for (const [names, se] of [["map", false], ["map.se", true]] as const) {
         }
         if (i < len) {
           const k = i++;
-          return { apply: template, args: data.map((d) => d.items[k]!), index: i };
+          return { apply: template, args: data.map((d) => d.items[k]!), index: i, rests: data.map((d) => d.restAt(k)) };
         }
         // MAP of a word outputs a word (UCBLogo); MAP.SE always a list.
         if (!se && data[0]!.word) return { result: out.map((v) => word(n, v)).join("") };
@@ -967,7 +987,8 @@ for (const [names, firstOnly] of [["filter", false], ["find", true]] as const) {
     names,
     (vm, a, n) => {
       const template = a[0]!;
-      const { items, word: isWordData } = members(n, a[1]!);
+      const data = members(n, a[1]!);
+      const { items } = data;
       const out: Datum[] = [];
       let i = 0;
       vm.loop(n, (got) => {
@@ -980,10 +1001,10 @@ for (const [names, firstOnly] of [["filter", false], ["find", true]] as const) {
         }
         if (i < items.length) {
           i++;
-          return { apply: template, args: [items[i - 1]!], index: i };
+          return { apply: template, args: [items[i - 1]!], index: i, rests: [data.restAt(i - 1)] };
         }
         if (firstOnly) return { result: LogoList.EMPTY };
-        return { result: isWordData ? out.join("") : LogoList.adopt(out) };
+        return { result: data.word ? out.join("") : LogoList.adopt(out) };
       });
     },
     2,
@@ -1024,7 +1045,45 @@ control(
       if (got !== undefined) throw dontSay(got);
       if (i >= len) return null;
       const k = i++;
-      return { apply: template, args: data.map((d) => d.items[k]!), index: i };
+      return { apply: template, args: data.map((d) => d.items[k]!), index: i, rests: data.map((d) => d.restAt(k)) };
+    });
+  },
+  2, 2, MANY,
+);
+
+/**
+ * CROSSMAP template [data1 data2 ...], or (crossmap template data1 data2
+ * ...): the template's results for every combination of one member from
+ * each, the first data's member changing slowest.
+ */
+control(
+  "crossmap",
+  (vm, a, n) => {
+    const template = a[0]!;
+    const inputs = a.length === 2 ? list(n, a[1]!).toArray() : a.slice(1);
+    if (inputs.length === 0) throw bad(n, a[1]!);
+    const data = inputs.map((d) => members(n, d).items);
+    const total = data.reduce((p, d) => p * d.length, 1);
+    if (total > MAX_BUILD) throw bad(n, a[1]!);
+    const at = new Array<number>(data.length).fill(0); // an odometer over the data
+    const out: Datum[] = [];
+    let i = 0;
+    vm.loop(n, (got) => {
+      if (i > 0) {
+        if (got === undefined) throw vm.noValue(n);
+        out.push(got);
+        for (let j = data.length - 1; j >= 0; j--) {
+          const next = at[j]! + 1;
+          if (next < data[j]!.length) {
+            at[j] = next;
+            break;
+          }
+          at[j] = 0;
+        }
+      }
+      if (i >= total) return { result: LogoList.adopt(out) };
+      i++;
+      return { apply: template, args: data.map((d, j) => d[at[j]!]!), index: i };
     });
   },
   2, 2, MANY,
@@ -1083,6 +1142,16 @@ control(
   3, 3, MANY,
 );
 fn("#", (vm) => vm.iteration(), 0);
+fn(
+  "?rest",
+  (vm, a, n) => {
+    const k = a.length > 0 ? int(n, a[0]!) : 1;
+    const v = vm.restData(k);
+    if (v === undefined) throw bad(n, a[0]!);
+    return v;
+  },
+  0, 0, 1,
+);
 
 // Backquote ---------------------------------------------------------------
 
@@ -1091,15 +1160,23 @@ fn("#", (vm) => vm.iteration(), 0);
  * list whose members are spliced in): `,[...]`, or a word written against
  * it, `,:x`, which is short for `,[:x]`. Undefined for any other member.
  */
-function unquote(l: LogoList, i: number, name: string): { readonly run: LogoList; readonly splice: boolean; readonly width: number } | undefined {
+function unquote(
+  l: LogoList,
+  i: number,
+  name: string,
+): { readonly run: LogoList; readonly splice: boolean; readonly prefix: string; readonly width: number } | undefined {
   const x = l.at(i);
-  if (typeof x !== "string" || !x.startsWith(",")) return undefined;
-  const splice = x.startsWith(",@");
-  const rest = x.slice(splice ? 2 : 1);
-  if (rest !== "") return { run: listOf(rest), splice, width: 1 };
+  if (typeof x !== "string") return undefined;
+  // ", and :, make a quoted word or a variable from a word's value.
+  const prefix = x.startsWith('",') || x.startsWith(":,") ? x[0]! : "";
+  const body = x.slice(prefix.length);
+  if (!body.startsWith(",")) return undefined;
+  const splice = prefix === "" && body.startsWith(",@");
+  const rest = body.slice(splice ? 2 : 1);
+  if (rest !== "") return { run: listOf(rest), splice, prefix, width: 1 };
   const next = l.at(i + 1);
   if (next === undefined) throw bad(name, l);
-  return { run: runnable(next, name), splice, width: 2 };
+  return { run: runnable(next, name), splice, prefix, width: 2 };
 }
 
 /** The lists backquote runs, depth first, left to right. */
@@ -1124,7 +1201,8 @@ function fill(l: LogoList, name: string, vals: readonly Datum[], pos: { i: numbe
     const u = unquote(l, i, name);
     if (u) {
       const v = vals[pos.i++]!;
-      if (!u.splice) out.push(v);
+      if (u.prefix !== "") out.push(u.prefix + word(name, v));
+      else if (!u.splice) out.push(v);
       else if (isList(v)) for (const x of v) out.push(x);
       else throw bad(name, v);
       i += u.width;

@@ -85,7 +85,7 @@ export interface Procedure {
 export type LoopStep =
   | { readonly run: LogoList; readonly expr: boolean }
   | { readonly tail: LogoList }
-  | { readonly apply: Datum; readonly args: readonly Datum[]; readonly index: number }
+  | { readonly apply: Datum; readonly args: readonly Datum[]; readonly index: number; readonly rests?: readonly Datum[] }
   | { readonly result: Datum }
   | null;
 /** Called with the value of the last `run` (undefined if it had none, and at the start). */
@@ -152,6 +152,8 @@ class Frame {
   expr = false;
   /** What # outputs in templates this loop applies; 0 if it applies none. */
   index = 0;
+  /** What ?REST outputs: per data input, what follows the current member. */
+  rests: readonly Datum[] | null = null;
   // CATCH
   tag = "";
   // Owners (PROC, FOR's LOOP, a named-slot template's LIST)
@@ -960,6 +962,7 @@ export class Interpreter implements Workspace {
       f.expr = true;
       f.pc = 0;
       f.index = next.index;
+      f.rests = next.rests ?? null;
       this.apply(next.apply, next.args, f.label);
       return;
     }
@@ -977,6 +980,15 @@ export class Interpreter implements Workspace {
       if (f.kind === LOOP && f.index > 0) return f.index;
     }
     throw new LogoError("Can only use # inside a template", E.STOP_OUTSIDE_PROC);
+  }
+
+  /** ?REST k: what follows the current member of data input k; undefined if k is out of range. */
+  restData(k: number): Datum | undefined {
+    for (let i = this.frames.length - 1; i >= 0; i--) {
+      const r = this.frames[i]!.rests;
+      if (r !== null) return k >= 1 ? r[k - 1] : undefined;
+    }
+    throw new LogoError("Can only use ?rest inside a template", E.STOP_OUTSIDE_PROC);
   }
 
   catchList(tag: string, list: LogoList): void {
