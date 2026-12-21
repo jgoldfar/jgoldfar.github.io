@@ -36,7 +36,7 @@
 import type { DrawEvent, EventQueue, PrintKind } from "./events.ts";
 import type { DocsState } from "./help.ts";
 import { badInput, printForm, showForm } from "./format.ts";
-import { callable, compile, type Arity, type CallInstr, type Instr, type Workspace } from "./parser.ts";
+import { callable, compile, runparse, type Arity, type CallInstr, type Instr, type Workspace } from "./parser.ts";
 import { PRIMS } from "./primitives.ts";
 import { incomplete, read } from "./reader.ts";
 import { Turtle } from "./turtle.ts";
@@ -543,7 +543,14 @@ export class Interpreter implements Workspace {
     const { argc } = ins;
     const slots = argc === 0 ? NO_ARGS : this.stack.splice(this.stack.length - argc, argc);
     for (const a of slots) {
-      if (a === NOTHING) throw this.noValue(ins.name);
+      if (a === NOTHING) {
+        // .MAYBEOUTPUT's input may have no value; then it stops, as STOP.
+        if (ins.prim === MAYBE_OUTPUT) {
+          this.leave(this.procIndex(ins.name), NOTHING);
+          return;
+        }
+        throw this.noValue(ins.name);
+      }
     }
     const args = slots as readonly Datum[];
     const prim = ins.prim;
@@ -916,6 +923,11 @@ export class Interpreter implements Workspace {
   }
 
   /** RUNRESULT: [value], or [] if the list outputs nothing. */
+  /** RUNPARSE (parser.ts; here so primitives.ts needn't import the parser). */
+  runparse(list: LogoList): LogoList {
+    return runparse(list);
+  }
+
   runResult(list: LogoList): void {
     this.pushList(LIST, list, "runresult").wrap = true;
   }
@@ -1048,8 +1060,8 @@ export class Interpreter implements Workspace {
     this.leave(this.procIndex("stop"), NOTHING);
   }
 
-  output(value: Datum): void {
-    this.leave(this.procIndex("output"), value);
+  output(value: Datum, label = "output"): void {
+    this.leave(this.procIndex(label), value);
   }
 
   setTest(v: boolean): void {
@@ -1078,6 +1090,7 @@ export class Interpreter implements Workspace {
 }
 
 const OUTPUT = PRIMS.get("output");
+const MAYBE_OUTPUT = PRIMS.get(".maybeoutput");
 
 /**
  * The JS engine's own limits, reached by a Logo program (a word doubled

@@ -664,6 +664,21 @@ const phase5: readonly (readonly [string, string, readonly string[]])[] = [
   ],
   ["mditem out of range", 'make "g mdarray [2 3]\nprint mditem [3 1] :g', ["! mditem doesn't like [3 1] as input"]],
   ["mdsetitem refuses a cycle", 'make "g mdarray [1 1]\nmdsetitem [1 1] :g :g', ["! mdsetitem doesn't like {{[]}} as input"]],
+  ["runparse splits words", 'show runparse [print 3+4 "a(b) :x*2]', ['[print 3 + 4 "a ( b ) :x * 2]']],
+  ["runparse keeps numerals", "show runparse [fd -10 3.0 1e3]", ["[fd -10 3.0 1e3]"]],
+  ["runparse of a word", 'show runparse "3*4', ["[3 * 4]"]],
+  ["runparse runs the same", "print run runparse [3+4*2]", ["11"]],
+  ["runparse unary minus", "show runparse [print -:x]", ["[print minus :x]"]],
+  [
+    ".maybeoutput",
+    'to f :x\n.maybeoutput run :x\nprint "after\nend\nprint f [3]\nf [print "hi]',
+    ["~ f defined", "3", "hi"],
+  ],
+  ["backquote", "show `[a ,[sum 1 2] ,@[bf [x y z]] b]", ["[a 3 y z b]"]],
+  ["backquote in sublists", "show `[[a ,[1 + 1]] [[,[2 * 2]]]]", ["[[a 2] [[4]]]"]],
+  ["backquote word shorthand", 'make "x 5\nmake "l [p q]\nshow `[a ,:x ,@:l]', ["[a 5 p q]"]],
+  ["backquote ,@ needs a list", "show `[,@[3]]", ["! ` doesn't like 3 as input"]],
+  ["backquote needs a value", "show `[,[print 1]]", ["1", "! print didn't output to `"]],
 ];
 for (const [name, src, expected] of phase5) check(`phase 5: ${name}`, transcript(src), expected);
 

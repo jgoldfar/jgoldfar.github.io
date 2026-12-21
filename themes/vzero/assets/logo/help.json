@@ -67,6 +67,9 @@
         "foreach": ["data template", "Runs the template for each member of the data: foreach [a b] [print ?]."],
         "cascade": ["end template start", "Applies the template to start, then to its result, and so on: end times if a number, else until the end template outputs true."],
         "#": ["", "Inside a template given to map, foreach, filter or cascade, the number of the current member or round."],
+        "runparse": ["instructions", "Outputs the list split the way Logo reads it to run it: runparse [print 3+4] is [print 3 + 4]."],
+        ".maybeoutput": ["value", "Like output, but if the instruction gives no value, stops instead."],
+        "`": ["list", "Outputs the list with each , [instructions] replaced by their value and each ,@ [instructions] by the members of theirs."],
         "wait": ["sixtieths", "Pauses for a time, in 60ths of a second: wait 60 waits one second."]
       }
     },

@@ -756,9 +756,12 @@ for (const [names, when] of [["iftrue ift", true], ["iffalse iff", false]] as co
 }
 control("run", (vm, a, n) => vm.runList(runnable(a[0]!, n), n), 1);
 control("runresult", (vm, a, n) => vm.runResult(runnable(a[0]!, n)), 1);
+fn("runparse", (vm, a, n) => vm.runparse(runnable(a[0]!, n)), 1);
 fn("ignore", () => undefined, 1);
 control("stop", (vm) => vm.stopProcedure(), 0);
 control("output op", (vm, a) => vm.output(a[0]!), 1);
+// An input with no value is handled in the interpreter's call(): it stops.
+control(".maybeoutput", (vm, a, n) => vm.output(a[0]!, n), 1);
 control("catch", (vm, a, n) => vm.catchList(word(n, a[0]!), list(n, a[1]!)), 2);
 // THROW leaves no result of its own: it unwinds to the CATCH, which outputs.
 control("throw", (vm, a, n) => vm.throwTag(word(n, a[0]!), a[1]), 1, 1, 2);
@@ -1080,6 +1083,85 @@ control(
   3, 3, MANY,
 );
 fn("#", (vm) => vm.iteration(), 0);
+
+// Backquote ---------------------------------------------------------------
+
+/**
+ * What follows a "," (an instruction list for one value) or ",@" (for a
+ * list whose members are spliced in): `,[...]`, or a word written against
+ * it, `,:x`, which is short for `,[:x]`. Undefined for any other member.
+ */
+function unquote(l: LogoList, i: number, name: string): { readonly run: LogoList; readonly splice: boolean; readonly width: number } | undefined {
+  const x = l.at(i);
+  if (typeof x !== "string" || !x.startsWith(",")) return undefined;
+  const splice = x.startsWith(",@");
+  const rest = x.slice(splice ? 2 : 1);
+  if (rest !== "") return { run: listOf(rest), splice, width: 1 };
+  const next = l.at(i + 1);
+  if (next === undefined) throw bad(name, l);
+  return { run: runnable(next, name), splice, width: 2 };
+}
+
+/** The lists backquote runs, depth first, left to right. */
+function unquotes(l: LogoList, name: string, out: LogoList[]): void {
+  for (let i = 0; i < l.length; ) {
+    const u = unquote(l, i, name);
+    if (u) {
+      out.push(u.run);
+      i += u.width;
+      continue;
+    }
+    const x = l.at(i)!;
+    if (isList(x)) unquotes(x, name, out);
+    i++;
+  }
+}
+
+/** Backquote's output: `l` with the values (in unquotes' order) put in. */
+function fill(l: LogoList, name: string, vals: readonly Datum[], pos: { i: number }): LogoList {
+  const out: Datum[] = [];
+  for (let i = 0; i < l.length; ) {
+    const u = unquote(l, i, name);
+    if (u) {
+      const v = vals[pos.i++]!;
+      if (!u.splice) out.push(v);
+      else if (isList(v)) for (const x of v) out.push(x);
+      else throw bad(name, v);
+      i += u.width;
+      continue;
+    }
+    const x = l.at(i)!;
+    out.push(isList(x) ? fill(x, name, vals, pos) : x);
+    i++;
+  }
+  return LogoList.adopt(out);
+}
+
+/**
+ * ` [a ,[sum 1 2] ,@[bf [x y z]]] outputs [a 3 y z]: the list with each
+ * , and its instruction list replaced by that list's value, and each ,@
+ * by the members of its list's value, in sublists too.
+ */
+control(
+  "`",
+  (vm, a, n) => {
+    const template = list(n, a[0]!);
+    const runs: LogoList[] = [];
+    unquotes(template, n, runs);
+    const vals: Datum[] = [];
+    let started = false;
+    vm.loop(n, (got) => {
+      if (started) {
+        if (got === undefined) throw vm.noValue(n);
+        vals.push(got);
+      }
+      started = true;
+      if (vals.length < runs.length) return { run: runs[vals.length]!, expr: true };
+      return { result: fill(template, n, vals, { i: 0 }) };
+    });
+  },
+  1,
+);
 
 // Workspace -------------------------------------------------------------------
 

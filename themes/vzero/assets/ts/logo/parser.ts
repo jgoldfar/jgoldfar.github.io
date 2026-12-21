@@ -21,7 +21,7 @@
 import { isNumeric } from "./format.ts";
 import { PRIMS, type Prim } from "./primitives.ts";
 import { literalAt } from "./reader.ts";
-import { E, LogoError, type Datum, type LogoList } from "./types.ts";
+import { E, LogoError, LogoList, type Datum } from "./types.ts";
 
 export type Instr =
   | { readonly op: "const"; readonly v: Datum }
@@ -51,7 +51,8 @@ export interface Workspace {
 
 type Token =
   | { readonly t: "word"; readonly s: string }
-  | { readonly t: "num"; readonly v: number }
+  /** `s`: the numeral as written, for RUNPARSE (3.0 stays 3.0). */
+  | { readonly t: "num"; readonly v: number; readonly s?: string }
   | { readonly t: "quote"; readonly s: string }
   | { readonly t: "var"; readonly s: string }
   | { readonly t: "const"; readonly v: Datum }
@@ -111,6 +112,55 @@ export function callable(name: string): boolean {
   splitWord(name, out);
   const t = out[0];
   return out.length === 1 && t !== undefined && t.t === "word" && t.s === name && !SLOT.test(name);
+}
+
+/**
+ * RUNPARSE: the list as the parser splits it, one member per token:
+ * [print 3+4] gives [print 3 + 4]. A minus sign written against a number
+ * stays part of it ([fd -10]); other unary minus signs become the word
+ * "minus" (to confirm against UCBLogo, Phase 6). Sublists aren't split.
+ */
+export function runparse(list: LogoList): LogoList {
+  const out: Datum[] = [];
+  const toks = tokenize(list);
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i]!;
+    switch (t.t) {
+      case "num":
+        out.push(t.s ?? t.v);
+        break;
+      case "const":
+        out.push(t.v);
+        break;
+      case "word":
+      case "op":
+        out.push(t.s);
+        break;
+      case "quote":
+        out.push(`"${t.s}`);
+        break;
+      case "var":
+        out.push(`:${t.s}`);
+        break;
+      case "open":
+        out.push("(");
+        break;
+      case "close":
+        out.push(")");
+        break;
+      case "neg": {
+        const next = toks[i + 1];
+        if (next?.t === "num" && next.s !== undefined) {
+          out.push(`-${next.s}`);
+          i++;
+        } else {
+          out.push("minus");
+        }
+        break;
+      }
+    }
+  }
+  return LogoList.adopt(out);
 }
 
 function tokenize(list: LogoList): Token[] {
@@ -174,7 +224,7 @@ function splitWord(w: string, out: Token[]): void {
       }
       const s = w.slice(i, j);
       if (s.startsWith(":")) out.push({ t: "var", s: s.slice(1) });
-      else if (isNumeric(s)) out.push({ t: "num", v: Number(s) });
+      else if (isNumeric(s)) out.push({ t: "num", v: Number(s), s });
       else out.push({ t: "word", s });
       i = j;
       operand = true;
