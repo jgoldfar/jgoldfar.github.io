@@ -682,6 +682,33 @@ const phase5: readonly (readonly [string, string, readonly string[]])[] = [
 ];
 for (const [name, src, expected] of phase5) check(`phase 5: ${name}`, transcript(src), expected);
 
+const workspace: readonly (readonly [string, string, readonly string[]])[] = [
+  ["po", "to sq :x\noutput :x * :x\nend\npo \"sq", ["~ sq defined", "to sq :x", "output :x * :x", "end"]],
+  [
+    "po of several",
+    "to a\nrepeat 2 [print 1]\nend\nto b :x [:y 2]\nprint :x\nend\npo [a b]",
+    ["~ a defined", "~ b defined", "to a", "repeat 2 [print 1]", "end", "", "to b :x [:y 2]", "print :x", "end"],
+  ],
+  ["pots", "to a\nend\nto b :x [:y 2]\nend\npots", ["~ a defined", "~ b defined", "to a", "to b :x [:y 2]"]],
+  ["pons", 'make "x 3\nmake "l [1 [2]]\nmake "w "hi\npons', ['make "x 3', 'make "l [1 [2]]', 'make "w "hi']],
+  ["po of variables and property lists", 'make "x [a b]\npprop "p "k "v\npo [[] [x] [p]]', ['make "x [a b]', 'pprop "p "k "v']],
+  ["po of an unknown procedure", 'po "nosuch\npo "fd', ["! I don't know how to nosuch", "! fd is a primitive"]],
+  ["ern", 'make "x 1\nern "x\nprint namep "x', ["false"]],
+  ["contents", 'to a\nend\nmake "x 1\npprop "p "k 2\nshow contents\nerall\nshow contents', ["~ a defined", "[[a] [x] [p]]", "[[] [] []]"]],
+  [
+    "bury",
+    'to a\nend\nto b\nend\nbury "a\nshow contents\nshow buried\nerps\nshow procedures\nunbury "a\nshow procedures',
+    ["~ a defined", "~ b defined", "[[b] [] []]", "[[a] [] []]", "[]", "[a]"],
+  ],
+  ["bury a variable", 'make "x 1\nmake "y 2\nbury [[] [x]]\nerns\nshow (list :x namep "y)', ["[1 false]"]],
+  [
+    "property lists",
+    'pprop "rex "legs 4\npprop "rex "Name "Rex\nshow gprop "rex "legs\nshow gprop "REX "name\nshow plist "rex\nremprop "rex "legs\nshow plist "rex\nshow gprop "rex "tail',
+    ["4", "Rex", "[legs 4 Name Rex]", "[Name Rex]", "[]"],
+  ],
+];
+for (const [name, src, expected] of workspace) check(`workspace: ${name}`, transcript(src), expected);
+
 // TYPE prints a long unfinished line, and so pauses for the screen.
 check("type splits a long line", transcript('repeat 5000 [type "a]').map((l) => l.length), [4096, 904]);
 {

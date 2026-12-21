@@ -40,6 +40,7 @@ import { callable, compile, runparse, type Arity, type CallInstr, type Instr, ty
 import { PRIMS } from "./primitives.ts";
 import { incomplete, read } from "./reader.ts";
 import { Turtle } from "./turtle.ts";
+import { Buried, Plists } from "./workspace.ts";
 import { E, isList, isWord, listOf, LogoError, LogoList, type Datum } from "./types.ts";
 
 export interface Host {
@@ -181,6 +182,8 @@ export class Interpreter implements Workspace {
   generation = 0;
   readonly turtle: Turtle;
   private readonly procs = new Map<string, Procedure>();
+  readonly plists = new Plists();
+  readonly buried = new Buried();
   /** Every variable's current value (shallow binding). */
   private readonly values = new Map<string, Value>();
   /** The trail: names, and the values their binding hid (parallel arrays). */
@@ -221,6 +224,23 @@ export class Interpreter implements Workspace {
 
   procedure(name: string): Procedure | undefined {
     return this.procs.get(name.toLowerCase());
+  }
+
+  /** Every procedure defined, in the order first defined. */
+  procedures(): Procedure[] {
+    return [...this.procs.values()];
+  }
+
+  /** The variables that have values, lowercase. */
+  variableNames(): string[] {
+    const out: string[] = [];
+    for (const [name, v] of this.values) if (v !== UNBOUND) out.push(name);
+    return out;
+  }
+
+  /** ERN: forgets a variable's value (the visible binding of it). */
+  eraseVariable(name: string): void {
+    this.values.delete(name);
   }
 
   // Input ---------------------------------------------------------------------
@@ -1093,6 +1113,7 @@ export class Interpreter implements Workspace {
     const key = name.toLowerCase();
     if (PRIMS.has(key)) throw new LogoError(`${key} is a primitive`, E.IS_PRIMITIVE);
     if (!this.procs.delete(key)) throw new LogoError(`I don't know how to ${name}`, E.DONT_KNOW);
+    this.buried.procs.delete(key);
     this.generation++;
   }
 

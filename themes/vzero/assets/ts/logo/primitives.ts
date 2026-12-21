@@ -16,6 +16,7 @@ import { badInput as bad, printForm, showForm, toNumber, wordText } from "./form
 import { help } from "./help.ts";
 import type { Interpreter } from "./interpreter.ts";
 import { read } from "./reader.ts";
+import type { Contents } from "./workspace.ts";
 import { E, isArray, isList, isWord, listOf, LogoArray, LogoError, LogoList, MAX_BUILD, type Datum } from "./types.ts";
 
 type Args = readonly Datum[];
@@ -1245,14 +1246,113 @@ control(
 
 fn("define", (vm, a, n) => vm.define(a[0]!, list(n, a[1]!)), 2);
 fn("text", (vm, a, n) => vm.text(word(n, a[0]!)), 1);
-fn(
-  "erase er",
-  (vm, a, n) => {
-    const v = a[0]!;
-    for (const name of isList(v) ? v : [v]) vm.erase(word(n, name));
-  },
-  1,
-);
+
+/** Names: a word, or a list of words. */
+function names(name: string, v: Datum | undefined): string[] {
+  if (v === undefined) return [];
+  return (isList(v) ? v.toArray() : [v]).map((x) => word(name, x));
+}
+
+/** A contents list (workspace.ts): names of procedures, or [[procedures] [variables] [property lists]]. */
+function contentsList(name: string, v: Datum): Contents {
+  if (isList(v) && v.length > 0 && isList(v.at(0)!)) {
+    if (v.length > 3) throw bad(name, v);
+    return { procs: names(name, v.at(0)), vars: names(name, v.at(1)).map(lower), plists: names(name, v.at(2)) };
+  }
+  return { procs: names(name, v), vars: [], plists: [] };
+}
+
+/** The whole workspace, unburied (or only what's buried). */
+function everything(vm: Interpreter, buried: boolean): Contents {
+  const b = vm.buried;
+  return {
+    procs: vm.procedures().map((p) => p.name).filter((p) => b.procs.has(lower(p)) === buried),
+    vars: vm.variableNames().filter((v) => b.vars.has(v) === buried),
+    plists: vm.plists.names().filter((p) => b.plists.has(p) === buried),
+  };
+}
+
+const NONE: Contents = { procs: [], vars: [], plists: [] };
+const contentsDatum = (c: Contents): LogoList => listOf(LogoList.of(c.procs), LogoList.of(c.vars), LogoList.of(c.plists));
+
+/** A value as Logo source: words quoted, lists and arrays as SHOW writes them. */
+const source = (v: Datum): string => (typeof v === "string" ? `"${v}` : showForm(v));
+
+/**
+ * PO and friends: each procedure's definition (or just its TO line), then
+ * a MAKE per variable and a PPROP per property, so the printout can be
+ * typed back in.
+ */
+function printout(vm: Interpreter, c: Contents, titlesOnly: boolean): void {
+  c.procs.forEach((name, i) => {
+    const p = vm.procedure(name);
+    if (!p) {
+      if (PRIMS.has(lower(name))) throw new LogoError(`${lower(name)} is a primitive`, E.IS_PRIMITIVE);
+      throw new LogoError(`I don't know how to ${name}`, E.DONT_KNOW);
+    }
+    if (titlesOnly) {
+      vm.print(vm.title(p));
+      return;
+    }
+    if (i > 0) vm.print("");
+    vm.print(vm.title(p));
+    for (const line of p.lines) vm.print(printForm(line));
+    vm.print("end");
+  });
+  for (const v of c.vars) vm.print(`make "${v} ${source(vm.lookup(v))}`);
+  for (const pl of c.plists) {
+    const items = vm.plists.plist(pl);
+    for (let i = 0; i < items.length; i += 2) vm.print(`pprop "${pl} "${wordText(items.at(i) as string)} ${source(items.at(i + 1)!)}`);
+  }
+}
+
+function eraseContents(vm: Interpreter, c: Contents): void {
+  for (const p of c.procs) vm.erase(p);
+  for (const v of c.vars) {
+    vm.eraseVariable(v);
+    vm.buried.vars.delete(v);
+  }
+  for (const pl of c.plists) {
+    vm.plists.erase(pl);
+    vm.buried.plists.delete(lower(pl));
+  }
+}
+
+function setBuried(vm: Interpreter, c: Contents, on: boolean): void {
+  const b = vm.buried;
+  const mark = (set: Set<string>, names: readonly string[]): void => {
+    for (const x of names) {
+      if (on) set.add(lower(x));
+      else set.delete(lower(x));
+    }
+  };
+  mark(b.procs, c.procs);
+  mark(b.vars, c.vars);
+  mark(b.plists, c.plists);
+}
+
+fn("erase er", (vm, a, n) => eraseContents(vm, contentsList(n, a[0]!)), 1);
+fn("ern", (vm, a, n) => eraseContents(vm, { ...NONE, vars: names(n, a[0]!).map(lower) }), 1);
+fn("erall", (vm) => eraseContents(vm, everything(vm, false)), 0);
+fn("erps", (vm) => eraseContents(vm, { ...NONE, procs: everything(vm, false).procs }), 0);
+fn("erns", (vm) => eraseContents(vm, { ...NONE, vars: everything(vm, false).vars }), 0);
+fn("po", (vm, a, n) => printout(vm, contentsList(n, a[0]!), false), 1);
+fn("pot", (vm, a, n) => printout(vm, contentsList(n, a[0]!), true), 1);
+fn("pots", (vm) => printout(vm, { ...NONE, procs: everything(vm, false).procs }, true), 0);
+fn("pops", (vm) => printout(vm, { ...NONE, procs: everything(vm, false).procs }, false), 0);
+fn("pons", (vm) => printout(vm, { ...NONE, vars: everything(vm, false).vars }, false), 0);
+fn("poall", (vm) => printout(vm, everything(vm, false), false), 0);
+fn("contents", (vm) => contentsDatum(everything(vm, false)), 0);
+fn("buried", (vm) => contentsDatum(everything(vm, true)), 0);
+fn("procedures", (vm) => LogoList.of(everything(vm, false).procs), 0);
+fn("bury", (vm, a, n) => setBuried(vm, contentsList(n, a[0]!), true), 1);
+fn("unbury", (vm, a, n) => setBuried(vm, contentsList(n, a[0]!), false), 1);
+
+// Property lists: named collections of name-value pairs, outside variables.
+fn("pprop", (vm, a, n) => vm.plists.put(word(n, a[0]!), word(n, a[1]!), a[2]!), 3);
+fn("gprop", (vm, a, n) => vm.plists.get(word(n, a[0]!), word(n, a[1]!)) ?? LogoList.EMPTY, 2);
+fn("remprop", (vm, a, n) => vm.plists.remove(word(n, a[0]!), word(n, a[1]!)), 2);
+fn("plist", (vm, a, n) => vm.plists.plist(word(n, a[0]!)), 1);
 fn("procedurep procedure?", (vm, a, n) => tf(PRIMS.has(lower(word(n, a[0]!))) || !!vm.procedure(word(n, a[0]!))), 1);
 fn("primitivep primitive?", (_, a, n) => tf(PRIMS.has(lower(word(n, a[0]!)))), 1);
 fn("definedp defined?", (vm, a, n) => tf(!!vm.procedure(word(n, a[0]!))), 1);

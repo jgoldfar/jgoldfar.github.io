@@ -188,7 +188,11 @@
         "push": ["\"stack thing", "Adds thing to the front of the list in a variable."],
         "pop": ["\"stack", "Removes and outputs the first member of the list in a variable."],
         "queue": ["\"queue thing", "Adds thing to the end of the list in a variable."],
-        "dequeue": ["\"queue", "Removes and outputs the first member of the list in a variable."]
+        "dequeue": ["\"queue", "Removes and outputs the first member of the list in a variable."],
+        "pprop": ["\"plist \"prop value", "Gives a property of a property list a value: pprop \"rex \"legs 4."],
+        "gprop": ["\"plist \"prop", "Outputs a property's value, or [] if it has none."],
+        "remprop": ["\"plist \"prop", "Removes a property from a property list."],
+        "plist": ["\"plist", "Outputs a property list as [prop value prop value ...]."]
       }
     },
     {
@@ -199,7 +203,22 @@
         "end": ["", "Finishes the procedure being defined."],
         "define": ["\"name [[inputs] [line] ...]", "Defines a procedure from a list, in the form text outputs."],
         "text": ["\"name", "Outputs a procedure's definition as a list, in the form define takes."],
-        "erase": ["\"name", "Forgets a procedure you defined (or a list of them)."],
+        "erase": ["\"name", "Forgets a procedure you defined (or a list of them); erase [[procs] [vars] [plists]] forgets any of the three."],
+        "ern": ["\"name", "Forgets a variable (or a list of them)."],
+        "erall": ["", "Forgets every procedure, variable and property list, except buried ones."],
+        "erps": ["", "Forgets every procedure you defined, except buried ones."],
+        "erns": ["", "Forgets every variable, except buried ones."],
+        "po": ["\"name", "Prints a procedure's definition (or a list of them), so it can be typed back in."],
+        "pot": ["\"name", "Prints just a procedure's title line: its name and inputs."],
+        "pots": ["", "Prints the title line of every procedure you defined."],
+        "pops": ["", "Prints the definition of every procedure you defined."],
+        "pons": ["", "Prints every variable as a make instruction."],
+        "poall": ["", "Prints every procedure, variable and property list."],
+        "contents": ["", "Outputs [[procedures] [variables] [property lists]]: everything defined and not buried."],
+        "buried": ["", "Outputs the buried names, in the form contents uses."],
+        "procedures": ["", "Outputs the names of the procedures you defined."],
+        "bury": ["\"name", "Hides procedures (or [[procs] [vars] [plists]]) from po, contents and erall, without erasing them."],
+        "unbury": ["\"name", "Undoes bury."],
         "procedurep": ["\"name", "Outputs true if there's a procedure (built in or yours) with that name."],
         "primitivep": ["\"name", "Outputs true if the name is built into Logo."],
         "definedp": ["\"name", "Outputs true if you defined a procedure with that name."]
