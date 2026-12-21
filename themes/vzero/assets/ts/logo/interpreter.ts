@@ -76,9 +76,18 @@ export interface Procedure {
  *        with that value;
  *  tail  end the loop by running this list as RUN would (its value, if any,
  *        is the loop's);
+ *  apply apply a template to these inputs as APPLY would, then call the
+ *        driver again with its value; `index` is what # outputs meanwhile
+ *        (MAP, FILTER, CASCADE...);
+ *  result end the loop with this value;
  *  null  end the loop, with no value.
  */
-export type LoopStep = { readonly run: LogoList; readonly expr: boolean } | { readonly tail: LogoList } | null;
+export type LoopStep =
+  | { readonly run: LogoList; readonly expr: boolean }
+  | { readonly tail: LogoList }
+  | { readonly apply: Datum; readonly args: readonly Datum[]; readonly index: number }
+  | { readonly result: Datum }
+  | null;
 /** Called with the value of the last `run` (undefined if it had none, and at the start). */
 export type Driver = (value: Datum | undefined) => LoopStep;
 
@@ -141,6 +150,8 @@ class Frame {
   // LOOP
   driver: Driver | null = null;
   expr = false;
+  /** What # outputs in templates this loop applies; 0 if it applies none. */
+  index = 0;
   // CATCH
   tag = "";
   // Owners (PROC, FOR's LOOP, a named-slot template's LIST)
@@ -162,6 +173,7 @@ const MAX_DEPTH = 100_000;
 /** TYPE's longest unfinished line, in characters. */
 const MAX_LINE = 4096;
 const NO_ARGS: readonly Datum[] = [];
+const NO_CODE: readonly Instr[] = [];
 
 export class Interpreter implements Workspace {
   generation = 0;
@@ -345,17 +357,21 @@ export class Interpreter implements Workspace {
     let n = 0;
     for (;;) {
       try {
+        // The queue is checked only where events can be added (calls,
+        // echoed lines, ends of lines), not after every instruction.
+        if (events.size >= maxQueue) return "paused";
         while (this.frames.length > 0 || this.queued.length > 0) {
-          if (events.size >= maxQueue) return "paused";
           if ((++n & 1023) === 0 && performance.now() >= deadline) return "running";
           if (this.frames.length === 0) {
             this.acceptQueued();
+            if (events.size >= maxQueue) return "paused";
             continue;
           }
           const f = this.frames[this.frames.length - 1]!;
           const ins = f.code[f.pc];
           if (ins === undefined) {
             this.finish(f);
+            if (events.size >= maxQueue) return "paused";
             continue;
           }
           f.pc++;
@@ -368,6 +384,7 @@ export class Interpreter implements Workspace {
               break;
             case "call":
               this.call(ins);
+              if (events.size >= maxQueue) return "paused";
               break;
             case "end": {
               // The contract every primitive keeps (primitives.ts): one
@@ -924,10 +941,30 @@ export class Interpreter implements Workspace {
       f.pc = 0;
       return;
     }
+    if (next !== null && "apply" in next) {
+      // No code of its own: the template's frame (or a primitive's value)
+      // goes on top, and when it's done this frame finishes with its value.
+      f.code = NO_CODE;
+      f.expr = true;
+      f.pc = 0;
+      f.index = next.index;
+      this.apply(next.apply, next.args, f.label);
+      return;
+    }
     this.cut(this.frames.length - 1);
     this.stack.length = f.base;
     if (next === null) this.nothing(f.label);
+    else if ("result" in next) this.stack.push(next.result);
     else this.runList(next.tail, f.label);
+  }
+
+  /** #: the index of the innermost MAP, FOREACH, CASCADE... item. */
+  iteration(): number {
+    for (let i = this.frames.length - 1; i >= 0; i--) {
+      const f = this.frames[i]!;
+      if (f.kind === LOOP && f.index > 0) return f.index;
+    }
+    throw new LogoError("Can only use # inside a template", E.STOP_OUTSIDE_PROC);
   }
 
   catchList(tag: string, list: LogoList): void {

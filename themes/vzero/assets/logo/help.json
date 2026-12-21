@@ -59,6 +59,14 @@
         "apply": ["template inputs", "Runs a procedure name or template with the members of a list as its inputs."],
         "invoke": ["template input", "Like apply, but with inputs given one by one: (invoke \"sum 1 2 3)."],
         "?": ["", "Inside a template given to apply or invoke, the input (?1, ?2... for several)."],
+        "map": ["template data", "Outputs the results of the template for each member of the data: map [? * ?] [1 2 3] is [1 4 9]."],
+        "map.se": ["template data", "Like map, but joins the results with sentence."],
+        "filter": ["template data", "Outputs the members of the data for which the template outputs true."],
+        "find": ["template data", "Outputs the first member of the data for which the template outputs true, or [] if none."],
+        "reduce": ["template data", "Combines the members with a two-input template, from the right: reduce \"sum [1 2 3] is 6."],
+        "foreach": ["data template", "Runs the template for each member of the data: foreach [a b] [print ?]."],
+        "cascade": ["end template start", "Applies the template to start, then to its result, and so on: end times if a number, else until the end template outputs true."],
+        "#": ["", "Inside a template given to map, foreach, filter or cascade, the number of the current member or round."],
         "wait": ["sixtieths", "Pauses for a time, in 60ths of a second: wait 60 waits one second."]
       }
     },
@@ -95,7 +103,10 @@
         "array": ["size (origin)", "Outputs a new array of empty items, numbered from 1 (or from origin)."],
         "listtoarray": ["list (origin)", "Outputs a new array with the members of a list."],
         "arraytolist": ["array", "Outputs a list of the items of an array."],
-        "setitem": ["index array value", "Changes one item of an array; arrays are the only data you can change in place."]
+        "setitem": ["index array value", "Changes one item of an array; arrays are the only data you can change in place."],
+        "mdarray": ["sizes (origin)", "Outputs a new array of arrays: mdarray [2 3] has 2 rows of 3 items."],
+        "mditem": ["indexes array", "Outputs an item of an array of arrays: mditem [1 2] :grid."],
+        "mdsetitem": ["indexes array value", "Changes an item of an array of arrays."]
       }
     },
     {
@@ -121,6 +132,16 @@
         "cos": ["degrees", "Outputs the cosine of an angle in degrees."],
         "arctan": ["number", "Outputs the angle, in degrees, whose tangent is the number; (arctan x y) gives the angle of the point (x, y)."],
         "random": ["n", "Outputs a whole number from 0 to n - 1 at random; (random a b) from a to b."],
+        "rerandom": ["(seed)", "Restarts the random numbers, so the same ones come again; each seed gives its own sequence."],
+        "radsin": ["radians", "Outputs the sine of an angle in radians."],
+        "radcos": ["radians", "Outputs the cosine of an angle in radians."],
+        "radarctan": ["number", "Like arctan, in radians."],
+        "bitand": ["a b", "Outputs the bits set in both whole numbers; (bitand a b c ...) for more."],
+        "bitor": ["a b", "Outputs the bits set in either whole number; (bitor a b c ...) for more."],
+        "bitxor": ["a b", "Outputs the bits set in just one of the whole numbers; (bitxor a b c ...) for more."],
+        "bitnot": ["n", "Outputs the whole number with every bit flipped."],
+        "ashift": ["n places", "Shifts the bits left (right if places is negative), keeping the sign."],
+        "lshift": ["n places", "Shifts the bits left (right if places is negative), filling with zeros."],
         "iseq": ["from to", "Outputs the list of whole numbers from one to the other."],
         "rseq": ["from to count", "Outputs count evenly spaced numbers from one to the other."],
         "form": ["number width places", "Outputs the number as a word with that many decimal places, padded to width."]

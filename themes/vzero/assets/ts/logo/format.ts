@@ -10,8 +10,16 @@ export function isNumeric(s: string): boolean {
 /** The number a word stands for, or undefined if it isn't numeric. */
 export function toNumber(d: Datum): number | undefined {
   if (typeof d === "number") return d;
-  if (typeof d === "string" && NUMERIC.test(d)) return Number(d);
-  return undefined;
+  if (typeof d !== "string") return undefined;
+  // Most numerals in Logo data are plain digits ([[1 2] ...] in a CASE):
+  // a quick scan for those before the regex.
+  const len = d.length;
+  if (len > 0 && len < 16) {
+    let i = 0;
+    while (i < len && (d.charCodeAt(i) - 48) >>> 0 < 10) i++; // "0".."9"
+    if (i === len) return Number(d);
+  }
+  return NUMERIC.test(d) ? Number(d) : undefined;
 }
 
 /**

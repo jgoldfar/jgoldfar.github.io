@@ -16,7 +16,7 @@ import { badInput as bad, printForm, showForm, toNumber, wordText } from "./form
 import { help } from "./help.ts";
 import type { Interpreter } from "./interpreter.ts";
 import { read } from "./reader.ts";
-import { isArray, isList, isWord, listOf, LogoArray, LogoList, MAX_BUILD, type Datum } from "./types.ts";
+import { E, isArray, isList, isWord, listOf, LogoArray, LogoError, LogoList, MAX_BUILD, type Datum } from "./types.ts";
 
 type Args = readonly Datum[];
 type Fn = (vm: Interpreter, args: Args, name: string) => Datum | void;
@@ -97,7 +97,8 @@ const lower = (s: string): string => s.toLowerCase();
  * arrays only to themselves.
  */
 export function equal(a: Datum, b: Datum): boolean {
-  if (isArray(a) || isArray(b)) return a === b;
+  if (a === b) return true; // the same word, list or array
+  if (isArray(a) || isArray(b)) return false;
   if (isList(a) || isList(b)) {
     if (!isList(a) || !isList(b) || a.length !== b.length) return false;
     for (let i = 0; i < a.length; i++) if (!equal(a.at(i)!, b.at(i)!)) return false;
@@ -231,6 +232,19 @@ fn(
     a.length === 2 ? deg(Math.atan2(num(n, a[1]!), num(n, a[0]!))) : deg(Math.atan(num(n, a[0]!))),
   1, 1, 2,
 );
+/**
+ * RANDOM and PICK's numbers: mulberry32, a small seedable generator, so
+ * RERANDOM can make them repeat (Math.random can't be seeded).
+ */
+let seed = (Math.random() * 2 ** 32) >>> 0;
+function random(): number {
+  seed = (seed + 0x6d2b79f5) >>> 0;
+  let t = seed;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+}
+
 fn(
   "random",
   (_, a, n) => {
@@ -238,14 +252,51 @@ fn(
       const lo = int(n, a[0]!);
       const hi = int(n, a[1]!);
       if (hi < lo) throw bad(n, a[1]!);
-      return lo + Math.floor(Math.random() * (hi - lo + 1));
+      return lo + Math.floor(random() * (hi - lo + 1));
     }
     const k = int(n, a[0]!);
     if (k <= 0) throw bad(n, a[0]!);
-    return Math.floor(Math.random() * k);
+    return Math.floor(random() * k);
   },
   1, 1, 2,
 );
+fn(
+  "rerandom",
+  (_, a, n) => {
+    seed = a.length > 0 ? int(n, a[0]!) >>> 0 : 0;
+  },
+  0, 0, 1,
+);
+fn("radsin", (_, a, n) => Math.sin(num(n, a[0]!)), 1);
+fn("radcos", (_, a, n) => Math.cos(num(n, a[0]!)), 1);
+fn(
+  "radarctan",
+  (_, a, n) => (a.length === 2 ? Math.atan2(num(n, a[1]!), num(n, a[0]!)) : Math.atan(num(n, a[0]!))),
+  1, 1, 2,
+);
+
+/**
+ * Bitwise operations work on 32-bit integers (JavaScript's), a deviation:
+ * UCBLogo uses the C long of its platform, usually 64 bits.
+ */
+function bits(name: string, v: Datum): number {
+  const k = int(name, v);
+  if (k < -(2 ** 31) || k >= 2 ** 32) throw bad(name, v);
+  return k | 0;
+}
+fn("bitand", (_, a, n) => a.reduce<number>((r, v) => r & bits(n, v), -1), 2, 1, MANY);
+fn("bitor", (_, a, n) => a.reduce<number>((r, v) => r | bits(n, v), 0), 2, 1, MANY);
+fn("bitxor", (_, a, n) => a.reduce<number>((r, v) => r ^ bits(n, v), 0), 2, 1, MANY);
+fn("bitnot", (_, a, n) => ~bits(n, a[0]!), 1);
+function shift(name: string, a: readonly Datum[], logical: boolean): number {
+  const x = bits(name, a[0]!);
+  const s = int(name, a[1]!);
+  if (s >= 32 || s <= -32) return s > 0 || logical || x >= 0 ? 0 : -1;
+  if (s >= 0) return x << s;
+  return logical ? (x >>> -s) | 0 : x >> -s;
+}
+fn("ashift", (_, a, n) => shift(n, a, false), 2);
+fn("lshift", (_, a, n) => shift(n, a, true), 2);
 fn(
   "iseq",
   (_, a, n) => {
@@ -492,7 +543,7 @@ fn(
     const v = a[0]!;
     const items: readonly Datum[] = isList(v) ? v.toArray() : [...word(n, v)];
     if (items.length === 0) throw bad(n, v);
-    return items[Math.floor(Math.random() * items.length)]!;
+    return items[Math.floor(random() * items.length)]!;
   },
   1,
 );
@@ -563,6 +614,60 @@ fn(
     // UCBLogo: "ensures that the resulting array is not circular".
     if (contains(a[2]!, arr)) throw bad(n, a[2]!);
     arr.items[k] = a[2]!;
+  },
+  3,
+);
+
+/** MDARRAY [2 3]: an array of 2 arrays of 3 items, each array with `origin`. */
+fn(
+  "mdarray",
+  (_, a, n) => {
+    const sizes = list(n, a[0]!).map((v) => int(n, v));
+    const origin = a.length > 1 ? int(n, a[1]!) : 1;
+    let total = 1;
+    for (const s of sizes) {
+      if (s < 0) throw bad(n, a[0]!);
+      total *= Math.max(s, 1);
+    }
+    if (sizes.length === 0 || total > MAX_BUILD) throw bad(n, a[0]!);
+    const build = (d: number): Datum =>
+      d === sizes.length ? LogoList.EMPTY : new LogoArray(Array.from({ length: sizes[d]! }, () => build(d + 1)), origin);
+    return build(0);
+  },
+  1, 1, 2,
+);
+
+/** The arrays an index list goes through, and the last index's slot in the last. */
+function mdPath(name: string, indexes: Datum, v: Datum): { arrays: LogoArray[]; k: number } {
+  const ix = list(name, indexes);
+  if (ix.length === 0) throw bad(name, indexes);
+  const arrays: LogoArray[] = [];
+  let d = v;
+  for (let j = 0; ; j++) {
+    const arr = array(name, d);
+    arrays.push(arr);
+    const k = int(name, ix.at(j)!) - arr.origin;
+    if (k < 0 || k >= arr.items.length) throw bad(name, indexes);
+    if (j === ix.length - 1) return { arrays, k };
+    d = arr.items[k]!;
+  }
+}
+
+fn(
+  "mditem",
+  (_, a, n) => {
+    const { arrays, k } = mdPath(n, a[0]!, a[1]!);
+    return arrays[arrays.length - 1]!.items[k]!;
+  },
+  2,
+);
+fn(
+  "mdsetitem",
+  (_, a, n) => {
+    const { arrays, k } = mdPath(n, a[0]!, a[1]!);
+    // No array on the way may end up inside itself (as for SETITEM).
+    if (arrays.some((arr) => contains(a[2]!, arr))) throw bad(n, a[2]!);
+    arrays[arrays.length - 1]!.items[k] = a[2]!;
   },
   3,
 );
@@ -803,6 +908,178 @@ control(
 control("apply", (vm, a, n) => vm.apply(a[0]!, list(n, a[1]!).toArray(), n), 2);
 control("invoke", (vm, a, n) => vm.apply(a[0]!, a.slice(1), n), 2, 1, MANY);
 fn("?", (vm, a, n) => vm.slot(a.length > 0 ? int(n, a[0]!) : 1), 0, 0, 1);
+
+// Templates over data -------------------------------------------------------
+//
+// Each runs as a loop whose driver applies the template once per member
+// (LoopStep "apply"), so a template that draws animates, Stop works, and
+// templates can be procedure names, [[x] ...] or [? ...] as for APPLY.
+
+/** A data input: a list's members or a word's characters. */
+function members(name: string, v: Datum): { readonly items: readonly Datum[]; readonly word: boolean } {
+  return isList(v) ? { items: v.toArray(), word: false } : { items: word(name, v).split(""), word: true };
+}
+
+/** Several data inputs (MAP, FOREACH), which must be the same length. */
+function parallel(name: string, inputs: readonly Datum[]): { readonly data: ReturnType<typeof members>[]; readonly len: number } {
+  const data = inputs.map((d) => members(name, d));
+  const len = data[0]!.items.length;
+  data.forEach((d, j) => {
+    if (d.items.length !== len) throw bad(name, inputs[j]!);
+  });
+  return { data, len };
+}
+
+const dontSay = (v: Datum): LogoError => new LogoError(`You don't say what to do with ${showForm(v)}`, E.DONT_SAY);
+
+for (const [names, se] of [["map", false], ["map.se", true]] as const) {
+  control(
+    names,
+    (vm, a, n) => {
+      const template = a[0]!;
+      const { data, len } = parallel(n, a.slice(1));
+      const out: Datum[] = [];
+      let i = 0;
+      vm.loop(n, (got) => {
+        if (i > 0) {
+          if (got === undefined) throw vm.noValue(n);
+          if (se && isList(got)) for (const x of got) out.push(x);
+          else out.push(got);
+        }
+        if (i < len) {
+          const k = i++;
+          return { apply: template, args: data.map((d) => d.items[k]!), index: i };
+        }
+        // MAP of a word outputs a word (UCBLogo); MAP.SE always a list.
+        if (!se && data[0]!.word) return { result: out.map((v) => word(n, v)).join("") };
+        return { result: LogoList.adopt(out) };
+      });
+    },
+    2, 2, MANY,
+  );
+}
+
+for (const [names, firstOnly] of [["filter", false], ["find", true]] as const) {
+  control(
+    names,
+    (vm, a, n) => {
+      const template = a[0]!;
+      const { items, word: isWordData } = members(n, a[1]!);
+      const out: Datum[] = [];
+      let i = 0;
+      vm.loop(n, (got) => {
+        if (i > 0) {
+          if (got === undefined) throw vm.noValue(n);
+          if (bool(n, got)) {
+            if (firstOnly) return { result: items[i - 1]! };
+            out.push(items[i - 1]!);
+          }
+        }
+        if (i < items.length) {
+          i++;
+          return { apply: template, args: [items[i - 1]!], index: i };
+        }
+        if (firstOnly) return { result: LogoList.EMPTY };
+        return { result: isWordData ? out.join("") : LogoList.adopt(out) };
+      });
+    },
+    2,
+  );
+}
+
+/** REDUCE: from the right, (t a (t b (t c d))), as UCBLogo's manual has it. */
+control(
+  "reduce",
+  (vm, a, n) => {
+    const template = a[0]!;
+    const { items } = members(n, a[1]!);
+    if (items.length === 0) throw bad(n, a[1]!);
+    let k = items.length - 1;
+    let acc = items[k]!;
+    let started = false;
+    vm.loop(n, (got) => {
+      if (started) {
+        if (got === undefined) throw vm.noValue(n);
+        acc = got;
+      }
+      started = true;
+      if (k === 0) return { result: acc };
+      k--;
+      return { apply: template, args: [items[k]!, acc], index: 0 };
+    });
+  },
+  2,
+);
+
+control(
+  "foreach",
+  (vm, a, n) => {
+    const template = a[a.length - 1]!;
+    const { data, len } = parallel(n, a.slice(0, -1));
+    let i = 0;
+    vm.loop(n, (got) => {
+      if (got !== undefined) throw dontSay(got);
+      if (i >= len) return null;
+      const k = i++;
+      return { apply: template, args: data.map((d) => d.items[k]!), index: i };
+    });
+  },
+  2, 2, MANY,
+);
+
+/**
+ * CASCADE end template start: applies the template to start, then to its
+ * result, and so on, `end` times if a number, else until the template
+ * `end` outputs true; outputs the last value. In parentheses, several
+ * template-start pairs run side by side (each template gets every
+ * current value, ?1 ?2...; the output is the first), and an odd input at
+ * the end is a final template, whose result is the output instead.
+ */
+control(
+  "cascade",
+  (vm, a, n) => {
+    const end = a[0]!;
+    const rest = a.slice(1);
+    const final = rest.length % 2 === 1 ? rest.pop() : undefined;
+    const templates = rest.filter((_, i) => i % 2 === 0);
+    let values: readonly Datum[] = rest.filter((_, i) => i % 2 === 1);
+    const limit = toNumber(end) === undefined ? -1 : count(n, end);
+    const fresh: Datum[] = [];
+    let rounds = 0;
+    let state: "start" | "testing" | "stepping" | "final" = "start";
+    let j = 0;
+    const step = (k: number) => {
+      state = "stepping";
+      j = k;
+      return { apply: templates[k]!, args: values, index: rounds + 1 };
+    };
+    const finish = () => {
+      if (final === undefined) return { result: values[0]! };
+      state = "final";
+      return { apply: final, args: values, index: rounds };
+    };
+    const round = () => {
+      if (limit >= 0) return rounds < limit ? step(0) : finish();
+      state = "testing";
+      return { apply: end, args: values, index: rounds + 1 };
+    };
+    vm.loop(n, (got) => {
+      if (state === "start") return round();
+      if (got === undefined) throw vm.noValue(n);
+      if (state === "testing") return bool(n, got) ? finish() : step(0);
+      if (state === "stepping") {
+        fresh[j] = got;
+        if (j + 1 < templates.length) return step(j + 1);
+        values = fresh.slice();
+        rounds++;
+        return round();
+      }
+      return { result: got };
+    });
+  },
+  3, 3, MANY,
+);
+fn("#", (vm) => vm.iteration(), 0);
 
 // Workspace -------------------------------------------------------------------
 

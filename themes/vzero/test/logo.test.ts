@@ -351,8 +351,8 @@ const phase2: readonly (readonly [string, string, readonly string[]])[] = [
   ["while needs true or false", "while [3] [print 1]", ["! while doesn't like 3 as input"]],
   [
     "output inside while leaves the procedure",
-    'to find :x\nmake "i 0\nwhile ["true] [make "i :i + 1 if :i = :x [output :i]]\nend\nprint find 4',
-    ["~ find defined", "4"],
+    'to seek :x\nmake "i 0\nwhile ["true] [make "i :i + 1 if :i = :x [output :i]]\nend\nprint seek 4',
+    ["~ seek defined", "4"],
   ],
   [
     "stop inside for leaves the procedure",
@@ -622,6 +622,50 @@ const lists: readonly (readonly [string, string, readonly string[]])[] = [
   ["case after a bar word", 'print case "|a b| [[[|a b|] "|x y|]]', ["x y"]],
 ];
 for (const [name, src, expected] of lists) check(`lists: ${name}`, transcript(src), expected);
+
+// Phase 5: templates over data, and primitives the jslogo corpus uses.
+const phase5: readonly (readonly [string, string, readonly string[]])[] = [
+  ["map", "show map [? * ?] [1 2 3]", ["[1 4 9]"]],
+  ["map a procedure name", 'show map "first [[a b] [c d]]', ["[a c]"]],
+  ["map a named-slot template", "show map [[x] :x + 1] [1 2]", ["[2 3]"]],
+  ["map a procedure", "to sq :x\noutput :x * :x\nend\nshow map \"sq [1 2]", ["~ sq defined", "[1 4]"]],
+  ["map several lists", "show (map [word ?1 ?2] [a b] [c d])", ["[ac bd]"]],
+  ["map a word", 'show map [uppercase ?] "abc', ["ABC"]],
+  ["map with #", "show map [list # ?] [a b]", ["[[1 a] [2 b]]"]],
+  ["map lengths differ", "show (map [word ?1 ?2] [a b] [c])", ["! map doesn't like [c] as input"]],
+  ["map needs a value", "show map [print ?] [1]", ["1", "! print didn't output to map"]],
+  ["map.se", "show map.se [list ? ?] [1 2]", ["[1 1 2 2]"]],
+  ["filter", 'show filter "numberp [a 1 b 2]', ["[1 2]"]],
+  ["filter a word", 'show filter [memberp ? "aeiou] "banana', ["aaa"]],
+  ["filter needs true or false", "show filter [?] [1]", ["! filter doesn't like 1 as input"]],
+  ["find", "show find [? > 2] [1 3 5]\nshow find [? > 9] [1 3]", ["3", "[]"]],
+  ["reduce", 'show reduce "sum [1 2 3 4]\nshow reduce "word "abc\nshow reduce "sum [5]', ["10", "abc", "5"]],
+  ["reduce from the right", "show reduce [list ?1 ?2] [a b c]", ["[a [b c]]"]],
+  ["reduce of nothing", 'show reduce "sum []', ["! reduce doesn't like [] as input"]],
+  ["foreach", "foreach [a b] [print ?]", ["a", "b"]],
+  ["foreach several lists", "(foreach [1 2] [a b] [print word ?1 ?2])", ["1a", "2b"]],
+  ["foreach with #", "foreach [x y] [print #]", ["1", "2"]],
+  ["foreach rejects a value", "foreach [1] [?]", ["! You don't say what to do with 1"]],
+  ["cascade a count", "show cascade 5 [lput # ?] []\nshow cascade 3 [? * 2] 1", ["[1 2 3 4 5]", "8"]],
+  ["cascade until", "show cascade [? > 100] [? * 2] 1", ["128"]],
+  ["cascade side by side", "show (cascade 5 [?1 + ?2] 0 [?2 + 1] 1)", ["15"]],
+  ["cascade with a final template", "show (cascade 3 [? + 1] 0 [? * 10])", ["30"]],
+  ["# outside a template", "print #", ["! Can only use # inside a template"]],
+  ["templates nest", "show map [map [first ?] ?] [[ab cd] [ef]]", ["[[a c] [e]]"]],
+  ["bitwise", "print bitand 12 10\nprint bitor 12 10\nprint bitxor 12 10\nprint bitnot 0\nprint (bitand 7 6 3)", ["8", "14", "6", "-1", "2"]],
+  ["shifts", "print ashift 1 4\nprint ashift -16 -2\nprint lshift -16 -28", ["16", "-4", "15"]],
+  ["radians", "print radsin 0\nprint radcos 0\nprint radarctan 1", ["0", "1", "0.785398163397448"]],
+  ["rerandom repeats", 'rerandom\nmake "a random 1000\nrerandom\nprint :a = random 1000', ["true"]],
+  ["rerandom with a seed", '(rerandom 7)\nmake "a pick iseq 1 1000\n(rerandom 7)\nprint :a = pick iseq 1 1000', ["true"]],
+  [
+    "mdarray",
+    'make "g mdarray [2 3]\nmdsetitem [2 3] :g "x\nshow :g\nprint mditem [2 3] :g\nshow (mdarray [2] 0)',
+    ["{{[] [] []} {[] [] x}}", "x", "{[] []}@0"],
+  ],
+  ["mditem out of range", 'make "g mdarray [2 3]\nprint mditem [3 1] :g', ["! mditem doesn't like [3 1] as input"]],
+  ["mdsetitem refuses a cycle", 'make "g mdarray [1 1]\nmdsetitem [1 1] :g :g', ["! mdsetitem doesn't like {{[]}} as input"]],
+];
+for (const [name, src, expected] of phase5) check(`phase 5: ${name}`, transcript(src), expected);
 
 // TYPE prints a long unfinished line, and so pauses for the screen.
 check("type splits a long line", transcript('repeat 5000 [type "a]').map((l) => l.length), [4096, 904]);
