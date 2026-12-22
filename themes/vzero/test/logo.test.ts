@@ -11,7 +11,8 @@ import { Interpreter, type StepResult } from "../assets/ts/logo/interpreter.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { SUMMARY, SUMMARY_TOPICS, type Docs } from "../assets/ts/logo/help.ts";
 import { PRIMS, type Prim } from "../assets/ts/logo/primitives.ts";
-import { incomplete, literalAt, read } from "../assets/ts/logo/reader.ts";
+import { isLogoHash, MAX_SHARE, sharedProgram, shareHash } from "../assets/ts/logo/prefs.ts";
+import { incomplete, literalAt, read, splitProgram } from "../assets/ts/logo/reader.ts";
 import { listOf, LogoArray } from "../assets/ts/logo/types.ts";
 import { jslogoCases } from "./jslogo-cases.ts";
 
@@ -708,6 +709,52 @@ const workspace: readonly (readonly [string, string, readonly string[]])[] = [
   ],
 ];
 for (const [name, src, expected] of workspace) check(`workspace: ${name}`, transcript(src), expected);
+
+// Share links: #logo=<program> loads procedures and runs nothing (console.ts).
+{
+  const program = 'to sq :x\noutput :x * :x\nend\nprint sq 5 ; 100% & #hash\n';
+  const hash = shareHash(program)!;
+  check("share: round trip", [hash.startsWith("#logo="), sharedProgram(hash) === program], [true, true]);
+  check("share: other fragments", [sharedProgram("#logo") === undefined, sharedProgram("#top") === undefined], [true, true]);
+  check("share: unreadable", sharedProgram("#logo=%E0%A4%A"), null);
+  check("share: too long", shareHash("x".repeat(MAX_SHARE + 1)), null);
+  check("share: hashes that open Logo", [isLogoHash("#logo"), isLogoHash("#logo=fd%2010"), isLogoHash("#logos")], [true, true, false]);
+}
+check(
+  "share: split into definitions and commands",
+  splitProgram('to a\nrepeat 2 [\nfd 1]\nend\n\nprint 1\nmake "x [1\n2]\nto b\nend\nshow'),
+  { definitions: ["to a", "repeat 2 [\nfd 1]", "end", "to b", "end"], commands: ["print 1", 'make "x [1\n2]', "show"] },
+);
+{
+  /** Loads a program as a share link does: what it printed, and whether anything is running. */
+  const shared = (
+    program: string,
+  ): { vm: Interpreter; events: EventQueue; lines: string[]; running: boolean; commands: readonly string[] } => {
+    const { events, vm } = session();
+    const { definitions, commands } = splitProgram(program);
+    vm.loadDefinitions(definitions);
+    const running = vm.running;
+    finish(vm);
+    return { vm, events, lines: printed(events.drain()), running, commands };
+  };
+  const s = shared("to sq :x\noutput :x * :x\nend\nprint sq 5");
+  check("share: defines, runs nothing", [s.lines, s.running, s.commands], [["~ sq defined"], false, ["print sq 5"]]);
+  s.vm.submitLine(s.commands[0]!);
+  finish(s.vm);
+  check("share: its commands run when asked", printed(s.events.drain()), ["25"]);
+  const bad = shared('to fd\nprint "pwned\nend\nto 123\nprint "pwned\nend');
+  check("share: a refused TO's lines never run", [bad.lines, bad.running], [["! fd is a primitive", "! to doesn't like 123 as input"], false]);
+  const open = shared("to a\nprint 1");
+  check("share: an unfinished TO is dropped", [open.lines, open.vm.procedure("a") === undefined, open.vm.prompt], [[], true, "?"]);
+}
+{
+  const { vm } = session();
+  for (const line of ["to b :x [:y 2]", "print :x", "end"]) {
+    vm.submitLine(line);
+    finish(vm);
+  }
+  check("definition lines", vm.definition(vm.procedure("b")!), ["to b :x [:y 2]", "print :x", "end"]);
+}
 
 // TYPE prints a long unfinished line, and so pauses for the screen.
 check("type splits a long line", transcript('repeat 5000 [type "a]').map((l) => l.length), [4096, 904]);

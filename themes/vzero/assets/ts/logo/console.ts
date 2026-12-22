@@ -18,7 +18,8 @@ import * as params from "@params";
 import { EventQueue, type PrintKind } from "./events.ts";
 import type { Docs } from "./help.ts";
 import { Interpreter } from "./interpreter.ts";
-import { hotkeyEnabled, LOGO_HASH, setHotkeyEnabled } from "./prefs.ts";
+import { hotkeyEnabled, isLogoHash, setHotkeyEnabled, sharedProgram, shareHash } from "./prefs.ts";
+import { incomplete, lineHead, splitProgram } from "./reader.ts";
 import { Sheet } from "./sheet.ts";
 
 const EXAMPLE = "repeat 36 [rt 10 repeat 4 [fd 60 rt 90]]";
@@ -59,6 +60,7 @@ class LogoConsole {
   private readonly stopButton = el("button", "logo-console__button", "Stop");
   private readonly examplesButton = el("button", "logo-console__button logo-console__examples", "Examples");
   private readonly examplesMenu = el("div", "logo-console__menu");
+  private readonly shareButton = el("button", "logo-console__button", "Share");
   private readonly paper = el("canvas", "logo-console__paper");
   private readonly queue = new EventQueue();
   private readonly interp: Interpreter;
@@ -70,6 +72,10 @@ class LogoConsole {
   private raf = 0;
   private greeted = false;
   private libraryRequested = false;
+  /** The share link last opened, so it loads once (not again on every open). */
+  private linkOpened = "";
+  /** The last top-level commands run, for Share: a typed line or an example's. */
+  private lastCommands = "";
 
   constructor() {
     this.interp = new Interpreter({
@@ -108,7 +114,11 @@ class LogoConsole {
     this.examplesMenu.setAttribute("aria-label", "Examples");
     this.examplesButton.popoverTargetElement = this.examplesMenu;
 
-    bar.append(title, hint, pref, this.examplesButton, this.examplesMenu, this.stopButton, close);
+    this.shareButton.type = "button";
+    this.shareButton.title = "Copy a link that loads your procedures and last command";
+    this.shareButton.addEventListener("click", () => this.share());
+
+    bar.append(title, hint, pref, this.examplesButton, this.examplesMenu, this.shareButton, this.stopButton, close);
 
     const sprite = el("canvas", "logo-console__sprite");
     sprite.setAttribute("aria-hidden", "true");
@@ -154,11 +164,80 @@ class LogoConsole {
   }
 
   open(): void {
-    if (this.dialog.open) return;
-    this.dialog.showModal();
-    this.input.focus();
-    if (!this.greeted) this.greet();
-    this.loadLibrary();
+    if (!this.dialog.open) {
+      this.dialog.showModal();
+      this.input.focus();
+      if (!this.greeted) this.greet();
+      this.loadLibrary();
+    }
+    this.openLink();
+  }
+
+  /**
+   * A share link (#logo=<program>): defines its procedures and lists the
+   * rest with a Run button. Nothing runs until the visitor presses it.
+   */
+  private openLink(): void {
+    const program = sharedProgram(location.hash);
+    if (program === undefined || location.hash === this.linkOpened) return;
+    this.linkOpened = location.hash;
+    this.halt(false);
+    if (program === null) {
+      this.append("This link's program couldn't be read.", "error");
+      this.flushTranscript();
+      return;
+    }
+    const { definitions, commands } = splitProgram(program);
+    this.append("Opened a shared program.", "info");
+    this.interp.loadDefinitions(definitions);
+    this.sheet.flush(); // "... defined" lines, before the listing below
+    if (commands.length > 0) {
+      this.append(commands.length === 1 ? "It runs this line:" : "It runs these lines:", "info");
+      for (const c of commands) for (const l of c.split("\n")) this.append(l, "echo");
+      this.lastCommands = commands.join("\n");
+    }
+    this.flushTranscript();
+    this.idle();
+    if (commands.length === 0) return;
+    const line = el("div", "logo-console__line logo-console__line--info");
+    const run = el("button", "logo-console__try", "Run it");
+    run.type = "button";
+    run.addEventListener("click", () => {
+      if (this.interp.running) return;
+      run.disabled = true;
+      this.runProgram(commands.join("\n"));
+    });
+    line.append(run);
+    this.transcript.append(line);
+    this.transcript.scrollTop = this.transcript.scrollHeight;
+  }
+
+  /** Share: a link to this page that loads the visitor's procedures and last command. */
+  private share(): void {
+    const parts = this.interp
+      .procedures()
+      .filter((p) => !this.interp.buried.procs.has(p.name.toLowerCase()))
+      .map((p) => this.interp.definition(p).join("\n"));
+    if (this.lastCommands !== "") parts.push(this.lastCommands);
+    const say = (text: string, kind: PrintKind = "info"): void => {
+      this.append(text, kind);
+      this.flushTranscript();
+    };
+    if (parts.length === 0) {
+      say("Nothing to share yet: define a procedure or run a command first.");
+      return;
+    }
+    const hash = shareHash(parts.join("\n"));
+    if (hash === null) {
+      say("This program is too long to share as a link.", "error");
+      return;
+    }
+    const url = `${location.origin}${location.pathname}${location.search}${hash}`;
+    const copied = navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject(new Error("no clipboard"));
+    copied.then(
+      () => say(`Link copied: ${url}`),
+      () => say(`Copy this link: ${url}`),
+    );
   }
 
   close(): void {
@@ -187,7 +266,8 @@ class LogoConsole {
 
   private onClosed(): void {
     this.halt(false);
-    if (location.hash === LOGO_HASH) {
+    this.linkOpened = "";
+    if (isLogoHash(location.hash)) {
       history.replaceState(history.state, "", location.pathname + location.search);
     }
   }
@@ -195,6 +275,10 @@ class LogoConsole {
   private submit(text: string): void {
     if (this.interp.running) return;
     this.input.value = "";
+    // A whole command typed at the top level is what Share offers to run.
+    if (this.interp.prompt === "?" && text.trim() !== "" && !incomplete(text) && lineHead(text)?.head !== "to") {
+      this.lastCommands = text;
+    }
     this.append(`${this.interp.prompt} ${text}`, "echo");
     if (text.trim() !== "" && this.history[this.history.length - 1] !== text) this.history.push(text);
     this.historyIndex = this.history.length;
@@ -209,6 +293,7 @@ class LogoConsole {
       this.input.readOnly = true;
       this.stopButton.disabled = false;
       this.examplesButton.disabled = true;
+      this.shareButton.disabled = true;
       this.ps.textContent = "";
     }
     this.kick();
@@ -246,16 +331,19 @@ class LogoConsole {
       const b = el("button", "logo-console__example");
       b.type = "button";
       b.append(el("span", "logo-console__example-name", name), el("span", "logo-console__example-about", about));
-      b.addEventListener("click", () => this.runExample(ex.source));
+      b.addEventListener("click", () => {
+        this.examplesMenu.hidePopover();
+        this.lastCommands = splitProgram(ex.source).commands.join("\n");
+        this.runProgram(ex.source);
+      });
       return b;
     });
     this.examplesMenu.replaceChildren(...items);
     this.examplesButton.hidden = false;
   }
 
-  /** Runs an example as if typed, line by line, so its procedures stay defined. */
-  private runExample(source: string): void {
-    this.examplesMenu.hidePopover();
+  /** Runs an example or shared program as if typed, line by line, so its procedures stay defined. */
+  private runProgram(source: string): void {
     if (this.interp.running) return;
     this.interp.halt(); // an unfinished TO or continued line
     this.input.value = "";
@@ -306,6 +394,7 @@ class LogoConsole {
     this.input.readOnly = false;
     this.stopButton.disabled = true;
     this.examplesButton.disabled = false;
+    this.shareButton.disabled = false;
     this.ps.textContent = this.interp.prompt;
     this.paper.setAttribute("aria-label", this.sheet.describe());
     if (this.dialog.open && (stopHadFocus || document.activeElement === document.body)) this.input.focus();

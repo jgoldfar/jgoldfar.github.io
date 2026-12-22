@@ -105,7 +105,7 @@ budget() { # glob, description, max bytes
 	[ "$found" -eq 1 ] || fail "$2 not published: $1"
 }
 budget "$dir/js/enhance.*.js" "enhancements script" 2048
-budget "$dir/js/logo.*.js" "Logo console script" 20000
+budget "$dir/js/logo.*.js" "Logo console script" 21000
 budget "$dir/css/logo.*.css" "Logo console stylesheet" 3072
 # Help descriptions and examples, fetched when the console opens.
 budget "$dir/logo/library.*.json" "Logo console library" 8192

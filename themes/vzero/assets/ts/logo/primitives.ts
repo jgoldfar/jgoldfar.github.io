@@ -1295,9 +1295,7 @@ function printout(vm: Interpreter, c: Contents, titlesOnly: boolean): void {
       return;
     }
     if (i > 0) vm.print("");
-    vm.print(vm.title(p));
-    for (const line of p.lines) vm.print(printForm(line));
-    vm.print("end");
+    for (const line of vm.definition(p)) vm.print(line);
   });
   for (const v of c.vars) vm.print(`make "${v} ${source(vm.lookup(v))}`);
   for (const pl of c.plists) {

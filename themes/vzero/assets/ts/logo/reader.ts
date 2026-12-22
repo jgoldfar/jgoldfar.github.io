@@ -171,3 +171,47 @@ export function incomplete(text: string): boolean {
   }
   return inBars || depth > 0 || last === "~";
 }
+
+/** The first word of an instruction line, lowercase, and whether it's alone; null if none or unreadable. */
+export function lineHead(src: string): { readonly head: string; readonly alone: boolean } | null {
+  try {
+    const line = read(src);
+    const head = line.at(0);
+    return typeof head === "string" ? { head: head.toLowerCase(), alone: line.length === 1 } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A program's text in instruction lines (a line plus any a "[", "|" or
+ * "~" continues onto), sorted into TO...END definitions and everything
+ * else, for share links: definitions are only defined, the rest runs only
+ * when the visitor asks. Unreadable lines count as "everything else", so
+ * they report their error when (if) they run.
+ */
+export function splitProgram(text: string): { readonly definitions: readonly string[]; readonly commands: readonly string[] } {
+  const definitions: string[] = [];
+  const commands: string[] = [];
+  let chunk: string[] = [];
+  let inDefinition = false;
+  for (const line of text.split(/\r?\n/)) {
+    chunk.push(line);
+    const src = chunk.join("\n");
+    if (incomplete(src)) continue;
+    chunk = [];
+    if (src.trim() === "") continue;
+    const h = lineHead(src);
+    if (inDefinition) {
+      definitions.push(src);
+      if (h?.head === "end" && h.alone) inDefinition = false;
+    } else if (h?.head === "to") {
+      definitions.push(src);
+      inDefinition = true;
+    } else {
+      commands.push(src);
+    }
+  }
+  if (chunk.length > 0) commands.push(chunk.join("\n")); // unfinished: its error shows when run
+  return { definitions, commands };
+}

@@ -38,7 +38,7 @@ import type { DocsState } from "./help.ts";
 import { badInput, printForm, showForm } from "./format.ts";
 import { callable, compile, runparse, type Arity, type CallInstr, type Instr, type Workspace } from "./parser.ts";
 import { PRIMS } from "./primitives.ts";
-import { incomplete, read } from "./reader.ts";
+import { incomplete, lineHead, read } from "./reader.ts";
 import { Turtle } from "./turtle.ts";
 import { Buried, Plists } from "./workspace.ts";
 import { E, isList, isWord, listOf, LogoError, LogoList, type Datum } from "./types.ts";
@@ -347,6 +347,26 @@ export class Interpreter implements Workspace {
     if (p.rest !== null) inputs.push(listOf(p.rest));
     if (p.arity.dflt !== p.required.length) inputs.push(p.arity.dflt);
     return listOf(LogoList.adopt(inputs), ...p.lines);
+  }
+
+  /** A procedure's definition as lines to type: TO line, body, END (PO, share links). */
+  definition(p: Procedure): string[] {
+    return [this.title(p), ...p.lines.map(printForm), "end"];
+  }
+
+  /**
+   * Share links: defines procedures from TO...END lines (splitProgram's
+   * definitions) and runs nothing. If a TO line is refused (a bad name),
+   * the lines after it are skipped, never run as commands; an unfinished
+   * definition at the end is dropped.
+   */
+  loadDefinitions(lines: readonly string[]): void {
+    if (this.running) return;
+    for (const src of lines) {
+      if (!this.def && lineHead(src)?.head !== "to") continue;
+      this.accept(src);
+    }
+    if (this.def) this.halt();
   }
 
   /** The TO line that would define a procedure (for HELP). */

@@ -1,7 +1,8 @@
 /**
  * Opens the hidden Logo console (assets/ts/logo/, ROADMAP.md) with the "~"
  * key (the key left of "1"; "`" too, and layouts where it's a dead key), or
- * when the URL fragment is #logo, which also works on touch screens.
+ * when the URL fragment is #logo, which also works on touch screens, or a
+ * share link, #logo=<program> (the console loads it, without running it).
  *
  * This is all that ships on every page. The console's script and stylesheet
  * load on first use, verified with the SRI hashes Hugo passes in through
@@ -14,7 +15,7 @@
  * "~"), and when the visitor has turned the shortcut off (prefs.ts).
  */
 import * as params from "@params";
-import { hotkeyEnabled, LOGO_HASH } from "./logo/prefs.ts";
+import { hotkeyEnabled, isLogoHash } from "./logo/prefs.ts";
 
 type State = "idle" | "loading" | "ready";
 
@@ -85,7 +86,7 @@ export function initLogoHotkey(): void {
   });
 
   const fromHash = (): void => {
-    if (location.hash === LOGO_HASH) request("logo:open");
+    if (isLogoHash(location.hash)) request("logo:open");
   };
   window.addEventListener("hashchange", fromHash);
   fromHash();
