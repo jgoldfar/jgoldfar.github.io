@@ -33,10 +33,10 @@ export class Plists {
     if (props.size === 0) this.lists.delete(key);
   }
 
-  /** PLIST: [prop value prop value ...], in the order first set. */
+  /** PLIST: [prop value prop value ...], the newest property first, as UCBLogo. */
   plist(list: string): LogoList {
     const out: Datum[] = [];
-    for (const { prop, value } of this.lists.get(list.toLowerCase())?.values() ?? []) out.push(prop, value);
+    for (const { prop, value } of this.lists.get(list.toLowerCase())?.values() ?? []) out.unshift(prop, value);
     return LogoList.adopt(out);
   }
 

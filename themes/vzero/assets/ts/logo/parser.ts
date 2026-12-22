@@ -12,7 +12,7 @@
  *    except quoted words, which end only at a parenthesis.
  *  - "-" at the start of a word, or after "(" or another operator, is
  *    unary minus: `fd -10`, `sum 3 -2` (two inputs), but `7-2` and `7 - 2`
- *    subtract.
+ *    subtract, and `show - 4` is "not enough inputs to show".
  *  - Precedence, loosest first: comparisons, + -, * /, unary minus.
  *  - A procedure takes its default number of inputs; inside parentheses,
  *    as many as precede the ")", up to its maximum, after which infix
@@ -51,7 +51,7 @@ export interface Workspace {
 
 type Token =
   | { readonly t: "word"; readonly s: string }
-  /** `s`: the numeral as written, for RUNPARSE (3.0 stays 3.0). */
+  /** `s`: the numeral as written, when it was (RUNPARSE keeps -10 one word). */
   | { readonly t: "num"; readonly v: number; readonly s?: string }
   | { readonly t: "quote"; readonly s: string }
   | { readonly t: "var"; readonly s: string }
@@ -78,6 +78,8 @@ const LEVELS: readonly Readonly<Record<string, string>>[] = [
   { "+": "sum", "-": "difference" },
   { "*": "product", "/": "quotient" },
 ];
+/** An infix operator's symbol by its primitive, for error messages. */
+const INFIX_NAME = new Map(LEVELS.flatMap((ops) => Object.entries(ops).map(([sym, prim]) => [prim, sym] as const)));
 
 interface CacheEntry {
   readonly ws: Workspace;
@@ -116,9 +118,11 @@ export function callable(name: string): boolean {
 
 /**
  * RUNPARSE: the list as the parser splits it, one member per token:
- * [print 3+4] gives [print 3 + 4]. A minus sign written against a number
- * stays part of it ([fd -10]); other unary minus signs become the word
- * "minus" (to confirm against UCBLogo, Phase 6). Sublists aren't split.
+ * [print 3+4] gives [print 3 + 4]. Numerals become numbers, as in UCBLogo
+ * ([3.0 1e3] gives [3 1000]); a minus sign written against a number stays
+ * part of it ([fd -10]). Other unary minus signs become the word "minus"
+ * (UCBLogo writes `0 --`, a form of its own; LOGO-DEVIATIONS.md). Sublists
+ * aren't split.
  */
 export function runparse(list: LogoList): LogoList {
   const out: Datum[] = [];
@@ -127,7 +131,7 @@ export function runparse(list: LogoList): LogoList {
     const t = toks[i]!;
     switch (t.t) {
       case "num":
-        out.push(t.s ?? t.v);
+        out.push(t.v);
         break;
       case "const":
         out.push(t.v);
@@ -151,7 +155,7 @@ export function runparse(list: LogoList): LogoList {
       case "neg": {
         const next = toks[i + 1];
         if (next?.t === "num" && next.s !== undefined) {
-          out.push(`-${next.s}`);
+          out.push(-next.v);
           i++;
         } else {
           out.push("minus");
@@ -237,6 +241,8 @@ class Parser {
   private i = 0;
   /** How many parentheses are open around the current token. */
   private depth = 0;
+  /** code.length just after the last infix operator's call, to name it by its symbol. */
+  private infixEnd = -1;
 
   constructor(
     private readonly toks: readonly Token[],
@@ -275,6 +281,7 @@ class Parser {
       if (this.i >= this.toks.length) throw new LogoError(`not enough inputs to ${t.s}`, E.NOT_ENOUGH_INPUTS);
       this.binary(level + 1);
       this.call(ops[t.s]!, 2);
+      this.infixEnd = this.code.length;
     }
   }
 
@@ -319,6 +326,12 @@ class Parser {
     }
   }
 
+  /**
+   * A parenthesized call or expression. UCBLogo's wording when it doesn't
+   * close: "too many ('s" at the end of the line; "too many inputs to f"
+   * when what's left over follows a call (f's, or the last operator's);
+   * else "too much inside ()'s".
+   */
   private paren(): void {
     const t = this.toks[this.i];
     this.depth++;
@@ -332,8 +345,15 @@ class Parser {
     }
     this.depth--;
     const c = this.toks[this.i++];
-    if (!c) throw new LogoError("')' not found", E.PAREN_NOT_FOUND);
-    if (c.t !== "close") throw new LogoError("too much inside ()'s", E.TOO_MUCH_IN_PARENS);
+    if (!c) throw new LogoError("too many ('s", E.PAREN_NOT_FOUND);
+    if (c.t !== "close") {
+      const last = this.code.at(-1);
+      if (last?.op === "call") {
+        const name = this.infixEnd === this.code.length ? INFIX_NAME.get(last.name) ?? last.name : last.name;
+        throw new LogoError(`too many inputs to ${name}`, E.TOO_MUCH_IN_PARENS);
+      }
+      throw new LogoError("too much inside ()'s", E.TOO_MUCH_IN_PARENS);
+    }
   }
 
   private procedure(name: string, parens: boolean): void {
@@ -349,9 +369,16 @@ class Parser {
     const arity = this.ws.arity(key);
     if (!arity) throw new LogoError(`I don't know how to ${name}`, E.DONT_KNOW);
     let n = 0;
+    // A "-" with a space after it subtracts, even where an input should
+    // start, as in UCBLogo: `show - 4` has no input to subtract from.
+    const input = (): void => {
+      const next = this.toks[this.i];
+      if (next?.t === "op" && next.s === "-") throw new LogoError(`not enough inputs to ${name}`, E.NOT_ENOUGH_INPUTS);
+      this.expr();
+    };
     if (parens) {
       while (n < arity.max && this.i < this.toks.length && this.toks[this.i]!.t !== "close") {
-        this.expr();
+        input();
         n++;
       }
       if (n < arity.min) throw new LogoError(`not enough inputs to ${name}`, E.NOT_ENOUGH_INPUTS);
@@ -364,7 +391,7 @@ class Parser {
           if (n >= arity.min && TRAILING_OPTIONAL.has(key)) break;
           throw new LogoError(`not enough inputs to ${name}`, E.NOT_ENOUGH_INPUTS);
         }
-        this.expr();
+        input();
       }
     }
     this.call(key, n);

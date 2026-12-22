@@ -295,7 +295,7 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   ["unset palette entry is black", "show palette 200", ["[0 0 0]"]],
   ["default pen size", "show pensize", ["[1 1]"]],
   ["pen size by number", "setpensize 3\nshow pensize", ["[3 3]"]],
-  ["pen size by list", "setpensize [2 4]\nshow pensize", ["[2 4]"]],
+  ["pen size by list", "setpensize [2 4]\nshow pensize", ["[2 2]"]],
   ["pen size negative", "setpensize -1", ["! setpensize doesn't like -1 as input"]],
   ["default pen mode", "print penmode", ["paint"]],
   ["penerase puts the pen down", "pu penerase\nprint penmode\nprint pendownp", ["erase", "true"]],
@@ -465,8 +465,8 @@ const phase2: readonly (readonly [string, string, readonly string[]])[] = [
   ["barred words in a list", "show [|a b| c]", ["[a b c]"]],
   ["count of a barred word", 'print count "|a b|', ["3"]],
   ["array item and setitem", 'make "a {x y z}\nprint item 2 :a\nsetitem 2 :a "q\nshow :a', ["y", "{x q z}"]],
-  ["array origin", "show {a b}@0\nprint item 0 {a b}@0", ["{a b}@0", "a"]],
-  ["array primitive", 'make "a (array 3 0)\nsetitem 0 :a 5\nshow :a', ["{5 [] []}@0"]],
+  ["array origin", "show {a b}@0\nprint item 0 {a b}@0", ["{a b}", "a"]],
+  ["array primitive", 'make "a (array 3 0)\nsetitem 0 :a 5\nshow :a', ["{5 [] []}"]],
   ["list to array and back", "show listtoarray [1 2]\nshow arraytolist {1 2}", ["{1 2}", "[1 2]"]],
   ["arrays equal only themselves", 'print equalp {a} {a}\nmake "a {a}\nprint equalp :a :a', ["false", "true"]],
   ["array predicates", "print count {a b c}\nprint arrayp {}\nprint emptyp {}", ["3", "true", "false"]],
@@ -502,7 +502,7 @@ const phase2: readonly (readonly [string, string, readonly string[]])[] = [
   ["cond outputs", 'make "x 5\nprint cond [[[:x < 0] "neg] [[:x = 0] "zero] [else "pos]]', ["pos"]],
   ["cond runs commands", 'cond [[[1 = 1] print "yes] [else print "no]]', ["yes"]],
   ["test and iftrue", 'test 3 > 2\niftrue [print "yes]\niffalse [print "no]', ["yes"]],
-  ["iftrue needs a test", "iftrue [print 1]", ["! iftrue without test"]],
+  ["iftrue needs a test", "iftrue [print 1]", ["! iftrue without TEST"]],
 
   // Catch, throw, error
   ["throw a value to catch", 'print catch "done [repeat 10 [if repcount = 3 [(throw "done repcount)]]]', ["3"]],
@@ -552,7 +552,7 @@ const phase2: readonly (readonly [string, string, readonly string[]])[] = [
   ["defaults see earlier inputs", "to g :a [:b :a * 2]\nprint :b\nend\ng 5", ["~ g defined", "10"]],
   ["default input count", "to h [:x 1] 1\nprint :x\nend\nh 7", ["~ h defined", "7"]],
   ["rest input", "to f [:more]\nprint count :more\nend\n(f 1 2 3)\nf", ["~ f defined", "3", "0"]],
-  ["too many inputs", "to f :a\nend\n(f 1 2)", ["~ f defined", "! too much inside ()'s"]],
+  ["too many inputs", "to f :a\nend\n(f 1 2)", ["~ f defined", "! too many inputs to f"]],
   ["define and text", 'define "sq [[n] [output :n * :n]]\nprint sq 5\nshow text "sq', ["25", "[[n] [output :n * :n]]"]],
   ["text of optional inputs", 'to f :a [:b 2]\nend\nshow text "f', ["~ f defined", "[[a [b 2]]]"]],
   ["define a primitive", 'define "fd [[] []]', ["! fd is a primitive"]],
@@ -648,7 +648,7 @@ const hardening: readonly (readonly [string, string, readonly string[]])[] = [
   ["to refuses a quoted name", 'to "f', ['! to doesn\'t like "f as input']],
   ["to refuses a slot name", "to ?1", ["! to doesn't like ?1 as input"]],
   ["to refuses end", "to end", ["! to doesn't like end as input"]],
-  ["define refuses to", 'define "to [[] []]', ["! define doesn't like to as input"]],
+  ["define refuses to", 'define "to [[] []]', ["! to is a primitive"]],
   ["dotted names are fine", "to my.shape\nend\nmy.shape", ["~ my.shape defined"]],
 
   // Clause bodies keep their bars (and their identity, for the parse cache).
@@ -677,7 +677,7 @@ const binding: readonly (readonly [string, string, readonly string[]])[] = [
     'to r\nlocal "x\nmake "x 5\nc\nend\nto c\nlocal "x\nprint namep "x\nend\nr',
     ["~ r defined", "~ c defined", "false"],
   ],
-  ["local twice keeps the value", 'to f\nlocal "x\nmake "x 3\nlocal "x\nprint :x\nend\nf', ["~ f defined", "3"]],
+  ["local twice starts over", 'to f\nlocal "x\nmake "x 3\nlocal "x\nprint :x\nend\nf', ["~ f defined", "! x has no value in f", "! [print :x]"]],
   ["template inputs are restored", 'make "x 1\nprint apply [[x] :x * 2] [21]\nprint :x', ["42", "1"]],
   [
     "make reaches the innermost binding",
@@ -746,6 +746,13 @@ const lists: readonly (readonly [string, string, readonly string[]])[] = [
   ["push shares the list", 'make "s [1]\nmake "t :s\npush "s 2\npush "t 3\nshow (list :s :t)', ["[[2 1] [3 1]]"]],
   ["member is the tail", 'show member "c [a b c d]\nshow member "x [a b]', ["[c d]", "[]"]],
   ["remdup keeps the rightmost", "show remdup [1 a A 1.0 [x] [x] b]", ["[A 1.0 [x] b]"]],
+  // UCBLogo's remdup kept both 1 and 1.0 (make conformance): these probe
+  // which comparison it uses for numerals in a list, before changing ours.
+  [
+    "numerals compared",
+    'print 1 = 1.0\nprint equalp "1 "1.0\nprint memberp "1.0 [1]\nprint memberp 1 [1.0]\nshow remdup [1 1.0]',
+    ["true", "true", "true", "true", "[1.0]"],
+  ],
   ["remdup of a word", 'print remdup "abBa', ["Ba"]],
   ["butlast and lput", "show butlast [1 2 3]\nshow lput 4 [1 2 3]\nshow butlast [1]", ["[1 2]", "[1 2 3 4]", "[]"]],
   [
@@ -794,12 +801,12 @@ const phase5: readonly (readonly [string, string, readonly string[]])[] = [
   [
     "mdarray",
     'make "g mdarray [2 3]\nmdsetitem [2 3] :g "x\nshow :g\nprint mditem [2 3] :g\nshow (mdarray [2] 0)',
-    ["{{[] [] []} {[] [] x}}", "x", "{[] []}@0"],
+    ["{{[] [] []} {[] [] x}}", "x", "{[] []}"],
   ],
   ["mditem out of range", 'make "g mdarray [2 3]\nprint mditem [3 1] :g', ["! mditem doesn't like [3 1] as input"]],
   ["mdsetitem refuses a cycle", 'make "g mdarray [1 1]\nmdsetitem [1 1] :g :g', ["! mdsetitem doesn't like {{[]}} as input"]],
   ["runparse splits words", 'show runparse [print 3+4 "a(b) :x*2]', ['[print 3 + 4 "a ( b ) :x * 2]']],
-  ["runparse keeps numerals", "show runparse [fd -10 3.0 1e3]", ["[fd -10 3.0 1e3]"]],
+  ["runparse keeps numerals", "show runparse [fd -10 3.0 1e3]", ["[fd -10 3 1000]"]],
   ["runparse of a word", 'show runparse "3*4', ["[3 * 4]"]],
   ["runparse runs the same", "print run runparse [3+4*2]", ["11"]],
   ["runparse unary minus", "show runparse [print -:x]", ["[print minus :x]"]],
@@ -811,17 +818,17 @@ const phase5: readonly (readonly [string, string, readonly string[]])[] = [
   ["backquote", "show `[a ,[sum 1 2] ,@[bf [x y z]] b]", ["[a 3 y z b]"]],
   ["backquote in sublists", "show `[[a ,[1 + 1]] [[,[2 * 2]]]]", ["[[a 2] [[4]]]"]],
   ["backquote word shorthand", 'make "x 5\nmake "l [p q]\nshow `[a ,:x ,@:l]', ["[a 5 p q]"]],
-  ["backquote ,@ needs a list", "show `[,@[3]]", ["! ` doesn't like 3 as input"]],
+  ["backquote ,@ puts a word in whole", "show `[,@[3] ,@[\"a]]", ["[3 a]"]],
   ["backquote needs a value", "show `[,[print 1]]", ["1", "! print didn't output to `"]],
 ];
 suite("phase5", phase5, (n) => `phase 5: ${n}`);
 
 const workspace: readonly (readonly [string, string, readonly string[]])[] = [
-  ["po", "to sq :x\noutput :x * :x\nend\npo \"sq", ["~ sq defined", "to sq :x", "output :x * :x", "end"]],
+  ["po", "to sq :x\noutput :x * :x\nend\npo \"sq", ["~ sq defined", "to sq :x", "output :x * :x", "end", ""]],
   [
     "po of several",
     "to a\nrepeat 2 [print 1]\nend\nto b :x [:y 2]\nprint :x\nend\npo [a b]",
-    ["~ a defined", "~ b defined", "to a", "repeat 2 [print 1]", "end", "", "to b :x [:y 2]", "print :x", "end"],
+    ["~ a defined", "~ b defined", "to a", "repeat 2 [print 1]", "end", "", "to b :x [:y 2]", "print :x", "end", ""],
   ],
   ["pots", "to a\nend\nto b :x [:y 2]\nend\npots", ["~ a defined", "~ b defined", "to a", "to b :x [:y 2]"]],
   ["pons", 'make "x 3\nmake "l [1 [2]]\nmake "w "hi\npons', ['make "x 3', 'make "l [1 [2]]', 'make "w "hi']],
@@ -838,7 +845,7 @@ const workspace: readonly (readonly [string, string, readonly string[]])[] = [
   [
     "property lists",
     'pprop "rex "legs 4\npprop "rex "Name "Rex\nshow gprop "rex "legs\nshow gprop "REX "name\nshow plist "rex\nremprop "rex "legs\nshow plist "rex\nshow gprop "rex "tail',
-    ["4", "Rex", "[legs 4 Name Rex]", "[Name Rex]", "[]"],
+    ["4", "Rex", "[Name Rex legs 4]", "[Name Rex]", "[]"],
   ],
 ];
 suite("workspace", workspace, (n) => `workspace: ${n}`);
@@ -1042,9 +1049,9 @@ const macros: readonly Case[] = [
     '.defmacro "give [[x] [output list "output :x]]\ndefine "f [[] [give 7 print "no]]\nprint f',
     ["7"],
   ],
-  ["a macro must output a list", '.defmacro "bad [[] [output 5]]\nbad', ["! Macro returned 5 instead of a list"]],
+  ["a macro must output a list", '.defmacro "bad [[] [output 5]]\nbad', ["! Macro returned 5 instead of a list in bad", "! [output 5]"]],
   ["macrop", '.defmacro "m [[] [output []]]\nprint macrop "m\nprint macrop "fd', ["true", "false"]],
-  ["po shows .macro", ".macro m\noutput []\nend\npo \"m", ["~ m defined", ".macro m", "output []", "end"]],
+  ["po shows .macro", ".macro m\noutput []\nend\npo \"m", ["~ m defined", ".macro m", "output []", "end", ""]],
   [".macro inside a line", 'print 1 .macro "m', ["! .macro can only be used at the top level"]],
   // UCBLogo's MAP takes words and lists only (it's built on FIRSTS and BUTFIRSTS).
   ["map refuses an array", "show map [? * 2] {1 2}", ["! map doesn't like {1 2} as input"]],

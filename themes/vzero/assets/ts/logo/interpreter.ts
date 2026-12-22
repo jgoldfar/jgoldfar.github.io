@@ -206,6 +206,8 @@ export class Interpreter implements Workspace {
   private topTest: boolean | undefined = undefined;
   private lastError: LogoList = LogoList.EMPTY;
   private errorAt: Place | null = null;
+  /** The place the last macro to finish left from (see leave). */
+  private macroPlace: Place | null = null;
   private gensyms = 0;
   /** Descriptions for HELP (help.ts); the console fetches them. */
   docs: DocsState = "unavailable";
@@ -310,9 +312,10 @@ export class Interpreter implements Workspace {
   private checkName(caller: string, name: Datum): string {
     if (typeof name !== "string" || /^-?[\d.]/.test(name) || !callable(name)) throw badInput(caller, name);
     const key = name.toLowerCase();
-    // "to" can't be called; a procedure "end" would end every TO after it.
-    if (key === "to" || key === "end") throw badInput(caller, name);
-    if (PRIMS.has(key)) throw new LogoError(`${key} is a primitive`, E.IS_PRIMITIVE);
+    // A procedure "end" would end every TO after it. TO itself is a
+    // primitive in UCBLogo, though it isn't in PRIMS here.
+    if (key === "end") throw badInput(caller, name);
+    if (PRIMS.has(key) || key === "to") throw new LogoError(`${key} is a primitive`, E.IS_PRIMITIVE);
     return key;
   }
 
@@ -350,7 +353,10 @@ export class Interpreter implements Workspace {
   /** TEXT: the inverse of DEFINE. */
   text(name: string): LogoList {
     const p = this.procs.get(name.toLowerCase());
-    if (!p) throw badInput("text", name);
+    if (!p) {
+      if (PRIMS.has(name.toLowerCase())) throw new LogoError(`${name.toLowerCase()} is a primitive`, E.IS_PRIMITIVE);
+      throw new LogoError(`I don't know how to ${name}`, E.DONT_KNOW);
+    }
     const inputs: Datum[] = [...p.required, ...p.optional.map((o) => o.dflt.cons(o.name))];
     if (p.rest !== null) inputs.push(listOf(p.rest));
     if (p.arity.dflt !== p.required.length) inputs.push(p.arity.dflt);
@@ -765,6 +771,8 @@ export class Interpreter implements Workspace {
   /** Returns from the procedure frame at `index` (and everything above it). */
   private leave(index: number, value: Slot): void {
     const f = this.frames[index]!;
+    // Where a macro's output came from, for expand()'s error about it.
+    if (f.proc!.macro) this.macroPlace = this.placeOf(f);
     this.cut(index);
     this.stack.length = f.base;
     if (value === NOTHING) {
@@ -906,7 +914,12 @@ export class Interpreter implements Workspace {
       if (!this.values.has(name)) this.values.set(name, UNBOUND);
       return;
     }
-    if (f.own.includes(name)) return; // already this activation's
+    if (f.own.includes(name)) {
+      // Already this activation's: LOCAL again starts it over with no
+      // value, as UCBLogo's (a new binding over the old) does.
+      this.values.set(name, UNBOUND);
+      return;
+    }
     f.own = [...f.own, name];
     this.bind(f, name, UNBOUND);
   }
@@ -1013,6 +1026,8 @@ export class Interpreter implements Workspace {
         return { enter: proc, args };
       }
       if (v === undefined || !isList(v)) {
+        // Reported as UCBLogo does: in the macro, at its OUTPUT line.
+        this.errorAt = this.macroPlace;
         throw new LogoError(`Macro returned ${v === undefined ? "nothing" : showForm(v)} instead of a list`, E.MACRO_RETURNED);
       }
       return { tail: v };
@@ -1165,7 +1180,7 @@ export class Interpreter implements Workspace {
   getTest(label: string): boolean {
     const f = this.procFrame();
     const v = f ? f.test : this.topTest;
-    if (v === undefined) throw new LogoError(`${label} without test`, E.IFTRUE_WITHOUT_TEST);
+    if (v === undefined) throw new LogoError(`${label} without TEST`, E.IFTRUE_WITHOUT_TEST);
     return v;
   }
 

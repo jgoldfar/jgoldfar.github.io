@@ -40,7 +40,7 @@ export const jslogoCases: readonly (readonly [string, string, readonly string[]]
   ["list members stay words", "show [ 1 -2 3 ]\nshow [ 1-2 3 ]\nshow [ 1 2 [ 3 ] 4 *5 ]", ["[1 -2 3]", "[1-2 3]", "[1 2 [3] 4 *5]"]],
 
   // Parser: unary minus
-  ["minus at the start", "show - 4 + 10", ["6"]],
+  ["minus at the start", "show - 4 + 10", ["! not enough inputs to show"]],
   ["minus after an operator", "show 10 + - 4", ["6"]],
   ["minus in parentheses", "show (-4)", ["-4"]],
   ["-4 after a complete instruction", 'make "t 10 -4\nshow :t', ["! You don't say what to do with -4", "10"]],
@@ -70,12 +70,12 @@ export const jslogoCases: readonly (readonly [string, string, readonly string[]]
   ["word", 'show word "hello "world\nshow (word "a "b "c)\nshow (word)', ["helloworld", "abc", ""]],
   ["list", "show list 1 2\nshow (list 1 2 3)", ["[1 2]", "[1 2 3]"]],
   ["array of empty lists", "show array 2", ["{[] []}"]],
-  ["array filled by repeat", 'make "a (array 5 0)\nrepeat 5 [setitem repcount-1 :a repcount*repcount]\nshow :a', ["{1 4 9 16 25}@0"]],
-  ["array and list conversions", "show (listtoarray [1 2 3] 0)\nshow arraytolist {1 2 3}@0", ["{1 2 3}@0", "[1 2 3]"]],
+  ["array filled by repeat", 'make "a (array 5 0)\nrepeat 5 [setitem repcount-1 :a repcount*repcount]\nshow :a', ["{1 4 9 16 25}"]],
+  ["array and list conversions", "show (listtoarray [1 2 3] 0)\nshow arraytolist {1 2 3}@0", ["{1 2 3}", "[1 2 3]"]],
   ["sentence", "show (sentence 1)\nshow sentence [a b] [c d]\nshow sentence 1 [2 3]", ["[1]", "[a b c d]", "[1 2 3]"]],
   ["fput and lput on lists", "show fput 0 (list 1 2 3)\nshow lput 0 (list 1 2 3)", ["[0 1 2 3]", "[1 2 3 0]"]],
   ["fput and lput on words", 'show fput "x "abc\nshow lput "x "abc', ["xabc", "abcx"]],
-  ["fput on a word needs one letter", 'show fput "xy "abc', ["! fput doesn't like xy as input"]],
+  ["fput on a word needs one letter", 'show fput "xy "abc', ["! fput doesn't like abc as input"]],
   ["gensym is new each time", "show gensym <> gensym", ["true"]],
 
   // Data: selectors
@@ -90,7 +90,7 @@ export const jslogoCases: readonly (readonly [string, string, readonly string[]]
     'show item 0 [a b c]\nshow item 4 [a b c]\nshow item 3 "abc\nshow item 3 456\nshow item 3 {a b c}@0',
     ["! item doesn't like 0 as input", "! item doesn't like 4 as input", "c", "6", "! item doesn't like 3 as input"],
   ],
-  ["setitem with an origin", 'make "a {a b c}@0\nsetitem 2 :a "q\nshow :a', ["{a b q}@0"]],
+  ["setitem with an origin", 'make "a {a b c}@0\nsetitem 2 :a "q\nshow :a', ["{a b q}"]],
   ["setitem on a word", 'setitem 1 "x 123', ["! setitem doesn't like x as input"]],
   ["setitem out of range", "setitem 3 { 1 2 } 0", ["! setitem doesn't like 3 as input"]],
   [
@@ -145,7 +145,7 @@ export const jslogoCases: readonly (readonly [string, string, readonly string[]]
 
   // Arithmetic
   ["arithmetic", 'show (list "3 + "2 1 + 4 - 2 1 * 4 / 2 (quotient 2))', ["[5 3 2 0.5]"]],
-  ["minus takes an expression", "show minus 3 + 4\nshow - 3 + 4", ["-7", "1"]],
+  ["minus takes an expression", "show minus 3 + 4\nshow - 3 + 4", ["-7", "! not enough inputs to show"]],
   ["remainder signs", "show (list remainder 7 4 remainder 7 -4 remainder -7 4 remainder -7 -4)", ["[3 3 -3 -3]"]],
   ["int and round", "show (list int 3.5 int -3.5 round 2.4 round 2.6 round -2.4 round -2.6)", ["[3 -3 2 3 -2 -3]"]],
   ["powers and logarithms", "show (list sqrt 9 power 3 2 log10 100 exp 2 ln 9)", ["[3 9 2 7.38905609893065 2.19722457733622]"]],
@@ -177,7 +177,7 @@ export const jslogoCases: readonly (readonly [string, string, readonly string[]]
   ["ifelse outputs a word", 'show ifelse "true ["a] ["b]', ["a"]],
   ["output from if", 'to foo :c\nif :c [output "a]\noutput "b\nend\nshow foo "true\nshow foo "false', ["~ foo defined", "a", "b"]],
   ["iftrue outputs", 'test 2 > 1\nshow iftrue ["a]\ntest 1 > 2\nshow iffalse ["a]', ["a", "a"]],
-  ["iftrue without test in a procedure", 'to x\niftrue ["a]\nend\nx', ["~ x defined", "! iftrue without test in x", '! [iftrue ["a]]']],
+  ["iftrue without test in a procedure", 'to x\niftrue ["a]\nend\nx', ["~ x defined", "! iftrue without TEST in x", '! [iftrue ["a]]']],
   ["throw leaves the catch", 'catch "x [show "a throw "x show "c]\nshow "b', ["a", "b"]],
   ["throw a value", 'show catch "x [show "a (throw "x "z) show "b]', ["a", "z"]],
   ["throw to a missing tag", 'catch "x [throw "q]', ["! Can't find catch tag for q"]],
@@ -238,7 +238,7 @@ export const jslogoCases: readonly (readonly [string, string, readonly string[]]
   // Phase 5 primitives (cases restored with them, 2026-12-20). Changed:
   // ?REST procedures take the input FOREACH/FILTER/FIND give them, and
   // FOREACH's doesn't output (UCBLogo rejects both; jslogo doesn't).
-  ["mdarray", "show mdarray [2 2]\nshow mdarray [2 2 2]\nshow (mdarray [2 2] 0)", ["{{[] []} {[] []}}", "{{{[] []} {[] []}} {{[] []} {[] []}}}", "{{[] []}@0 {[] []}@0}@0"]],
+  ["mdarray", "show mdarray [2 2]\nshow mdarray [2 2 2]\nshow (mdarray [2 2] 0)", ["{{[] []} {[] []}}", "{{{[] []} {[] []}} {{[] []} {[] []}}}", "{{[] []} {[] []}}"]],
   ["mditem", "show mditem [1 1] mdarray [1 1]\nshow mditem [0 0] (mdarray [1 1] 0)\nshow mditem [1] mdarray [1 1]", ["[]", "[]", "{[]}"]],
   ["mditem out of bounds", "show mditem [0 1] mdarray [1 1]\nshow mditem [1 2] mdarray [1 1]", ["! mditem doesn't like [0 1] as input", "! mditem doesn't like [1 2] as input"]],
   ["mdsetitem", 'make "a mdarray [2 2]\nmdsetitem [1 1] :a 1\nmdsetitem [1 2] :a 2\nmdsetitem [2 1] :a 3\nmdsetitem [2 2] :a 4\nshow :a', ["{{1 2} {3 4}}"]],
@@ -361,12 +361,12 @@ export const jslogoCases: readonly (readonly [string, string, readonly string[]]
   ["mismatched closers", "show [1 2 }\nshow {1 2 ]", ["! unexpected '}'", "! unexpected ']'"]],
   ["unbound variable", "show :nosuchvar", ["! nosuchvar has no value"]],
   ["unbound variable in an expression", 'make "x :i + 1', ["! i has no value"]],
-  ["unclosed parentheses", "show ( 1 + 2\nshow ( 1 + 2 3\nshow (list 1 2 3", ["! ')' not found", "! too much inside ()'s", "! ')' not found"]],
+  ["unclosed parentheses", "show ( 1 + 2\nshow ( 1 + 2 3\nshow (list 1 2 3", ["! too many ('s", "! too many inputs to +", "! too many ('s"]],
   ["bad inputs", "show (minus [])\nmake [] 123", ["! minus doesn't like [] as input", "! make doesn't like [] as input"]],
   ["no space after a procedure name", "fd50", ["! I don't know how to fd50"]],
   ["bad procedure names", "to 123\nto +", ["! to doesn't like 123 as input", "! to doesn't like + as input"]],
   ["primitives can't be redefined", 'to fd :x\ndefine "fd [[x] [bk :x]]', ["! fd is a primitive", "! fd is a primitive"]],
-  ["text of an unknown procedure", 'show text "nosuchproc', ["! text doesn't like nosuchproc as input"]],
+  ["text of an unknown procedure", 'show text "nosuchproc', ["! I don't know how to nosuchproc"]],
   [
     "unused values",
     "0\n1 + 2\nto foo\noutput 123\nend\nfoo",

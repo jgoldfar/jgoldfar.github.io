@@ -40,10 +40,13 @@ export function printForm(d: Datum): string {
   return isList(d) ? d.map(showForm).join(" ") : showForm(d);
 }
 
-/** SHOW form (and error messages): lists keep their brackets. */
+/**
+ * SHOW form (and error messages): lists keep their brackets. An array
+ * prints without its origin ({a b}, never {a b}@0), as UCBLogo's does.
+ */
 export function showForm(d: Datum): string {
   if (isList(d)) return `[${d.map(showForm).join(" ")}]`;
-  if (isArray(d)) return `{${d.items.map(showForm).join(" ")}}${d.origin === 1 ? "" : `@${d.origin}`}`;
+  if (isArray(d)) return `{${d.items.map(showForm).join(" ")}}`;
   return wordText(d);
 }
 

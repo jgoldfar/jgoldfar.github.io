@@ -10,15 +10,27 @@
  * Each case becomes a Logo file that UCBLogo runs and quits: PRINT output
  * goes to a file (SETWRITE), since the graphical UCBLogo may write to its
  * own window rather than stdout, and each typed line runs inside CATCH
- * "ERROR, then prints any error in our transcript's form ("! message in
- * proc", then "! [line]"). TO...END definitions pass through as typed.
- * Our "~" lines ("f defined", HELP) are console information, not
- * compared. Cases using what only we have (the console, the screen size,
- * random numbers, which come from different generators) are skipped.
+ * "ERROR. If that CATCH stopped the line, the error is printed in our
+ * transcript's form ("! message in proc", then "! [line]"); an error the
+ * case caught itself is left for its own ERROR. TO...END definitions pass
+ * through as typed. The harness's own names are buried, so POTS, CONTENTS
+ * and ERALL don't see them. Our "~" lines ("f defined", HELP) are console
+ * information, not compared, and runs of spaces in error messages count
+ * as one (UCBLogo writes "I don't know how  to").
  *
- * Exit status 1 if any case differs, so the report is honest; CI decides
- * whether that fails the build (it doesn't, for now: Bitbucket runs it as
- * `make conformance || true`).
+ * Each case ends up as one of:
+ *  - same: UCBLogo printed what we do.
+ *  - accepted: a known difference, in ACCEPTED with the reason
+ *    (LOGO-DEVIATIONS.md has them all). Reported if it starts matching,
+ *    so the list can shrink.
+ *  - timed out: UCBLogo didn't finish. An error outside any CATCH (a bad
+ *    TO line, a stray "]", THROW "TOPLEVEL) stops its file and leaves it
+ *    waiting at its window; some cases are slow by design (our limits).
+ *  - skipped: what only we have (the console, the screen size, random
+ *    numbers from another generator); SCREEN lists the cases whose result
+ *    depends on the screen's size, which under xvfb is UCBLogo's window.
+ *  - differs: anything else. Exit status 1 if any case differs, so the
+ *    report is honest; Bitbucket runs it report-only for now.
  */
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -36,6 +48,81 @@ interface Case {
 /** Ours alone, or not comparable (another generator, the console, timing). */
 const SKIP = /\b(help|bye|wait|forever|random|pick|rerandom|setscreensize|screensize|share|readword|readlist)\b/i;
 
+/** Cases whose positions depend on the screen's size: ours is 300 x 300, UCBLogo's is its window. */
+const SCREEN = new Set([
+  "cases: wrap at the right edge",
+  "cases: wrap several times",
+  "cases: fence stops at the edge",
+  "cases: wrap brings the turtle back",
+  "cases: fence refuses a turtle outside",
+  "cases: a long slanted move finishes on screen",
+  "cases: scrunch moves the edge",
+  "graphics: wrap at the left edge",
+  "graphics: wrap at the bottom",
+]);
+
+const LIBRARY = "UCBLogo's error comes from inside its library procedure (ours is a primitive)";
+const CLEARER = "our error is clearer than UCBLogo's";
+const COLOURS = "colours: our defaults, exact values, range checks";
+const LIMIT = "a limit of ours, so the page can't freeze";
+
+/**
+ * Known differences, by "group: name", with the reason; each is in
+ * LOGO-DEVIATIONS.md. Triaged from the first Bitbucket report (Dec 2026).
+ */
+const ACCEPTED = new Map<string, string>([
+  ["cases: not enough inputs to an operator", CLEARER],
+  ["cases: too much inside parentheses", CLEARER],
+  ["cases: sqrt of negative", "UCBLogo prints -nan"],
+  ["cases: default pen colour", COLOURS],
+  ["cases: pen colour by rgb", COLOURS],
+  ["cases: pen colour index too big", COLOURS],
+  ["cases: pen colour rgb out of range", COLOURS],
+  ["cases: palette standard colour", COLOURS],
+  ["cases: setpalette", COLOURS],
+  ["cases: setpalette keeps 0-7", COLOURS],
+  ["cases: unset palette entry is black", COLOURS],
+  ["cases: default background", COLOURS],
+  ["graphics: a palette colour by number", COLOURS],
+  ["cases: scrunch must be positive", "we refuse a scrunch UCBLogo accepts"],
+  ["phase2: while needs true or false", LIBRARY],
+  ["phase2: ? outside a template", CLEARER],
+  ["phase5: # outside a template", CLEARER],
+  ["jslogoCases: run with no output", CLEARER],
+  ["jslogoCases: if without output", CLEARER],
+  ["jslogoCases: for step with no value", LIBRARY],
+  ["jslogoCases: mditem out of bounds", LIBRARY],
+  ["jslogoCases: mdsetitem refuses a circular array", LIBRARY],
+  ["jslogoCases: mdsetitem needs arrays", LIBRARY],
+  ["jslogoCases: template errors", LIBRARY],
+  ["phase5: map lengths differ", LIBRARY],
+  ["phase5: map needs a value", LIBRARY],
+  ["phase5: filter needs true or false", LIBRARY],
+  ["phase5: reduce of nothing", LIBRARY],
+  ["phase5: foreach rejects a value", LIBRARY],
+  ["phase5: backquote needs a value", LIBRARY],
+  ["phase5: mditem out of range", LIBRARY],
+  ["phase5: mdsetitem refuses a cycle", LIBRARY],
+  ["macros: map refuses an array", LIBRARY],
+  ["phase5: runparse unary minus", "UCBLogo writes 0 -- :x"],
+  ["hardening: redefined with more inputs", "UCBLogo keeps the inputs it counted when the line was first read"],
+  ["hardening: redefined with fewer inputs", "UCBLogo keeps the inputs it counted when the line was first read"],
+  ["macros: .macro inside a line", "we refuse the line before running any of it"],
+  ["jslogoCases: form rounds and pads", "TYPE's output ends with the typed line, at the console"],
+  ["workspace: pons", "UCBLogo writes Make, in its hash table's order"],
+  ["workspace: po of variables and property lists", "UCBLogo writes Make and Pprop"],
+  ["hardening: iseq cap", LIMIT],
+  ["hardening: iseq past safe integers", LIMIT],
+  ["hardening: iseq at the cap", LIMIT],
+  ["hardening: rseq cap", LIMIT],
+  ["hardening: array cap", LIMIT],
+  ["hardening: form width cap", LIMIT],
+  ["hardening: setitem searches shared lists once", LIMIT],
+  ["hardening: printing too deep a list", LIMIT],
+  ["hardening: engine limits can be caught", LIMIT],
+  ["phase2: non-tail recursion still overflows", LIMIT],
+]);
+
 const command = (process.env.UCBLOGO ?? "ucblogo").split(" ").filter((s) => s !== "");
 const dir = mkdtempSync("/tmp/logo-conformance-");
 
@@ -47,6 +134,8 @@ const PRELUDE = [
   // The offending line, for an error inside a procedure (as ours shows it).
   'if not emptyp item 3 :e [type "|! | show item 4 :e]',
   "end",
+  'make "conformance.ok "true',
+  'bury [[conformance.report] [conformance.ok]]',
 ];
 
 /** A case's source as a file for UCBLogo: instruction lines (as typed) wrapped, definitions as is. */
@@ -67,8 +156,17 @@ function driver(src: string, out: string): string {
       lines.push(text);
       inDefinition = true;
     } else if (text.trim() !== "") {
-      // On lines of their own, so a comment can't swallow the bracket.
-      lines.push('catch "error [', text, "]", "conformance.report");
+      // On lines of their own, so a comment can't swallow the bracket. The
+      // flag is set only if the line finished, so an error the case caught
+      // itself stays for its own ERROR.
+      lines.push(
+        'make "conformance.ok "false',
+        'catch "error [',
+        text,
+        'make "conformance.ok "true',
+        "]",
+        "if not :conformance.ok [conformance.report]",
+      );
     }
   }
   if (chunk.length > 0) lines.push(...chunk);
@@ -76,20 +174,25 @@ function driver(src: string, out: string): string {
   return lines.join("\n");
 }
 
-function ucblogo(src: string, id: string): { lines: string[] | null; detail: string } {
+function ucblogo(src: string, id: string): { lines: string[]; timedOut: boolean; detail: string } {
   const file = `${dir}/${id}.lg`;
   const out = `${dir}/${id}.out`;
   writeFileSync(file, driver(src, out));
   writeFileSync(out, "");
   const r = spawnSync(command[0]!, [...command.slice(1), file], { cwd: dir, input: "", encoding: "utf8", timeout: 10_000 });
-  if (r.error) return { lines: null, detail: String(r.error) };
-  const text = readFileSync(out, "utf8");
-  const lines = text.split("\n");
+  const lines = readFileSync(out, "utf8").split("\n");
   if (lines.at(-1) === "") lines.pop();
-  return { lines, detail: r.stderr.trim().split("\n").slice(-2).join(" | ") };
+  return { lines, timedOut: r.error !== undefined, detail: r.error ? String(r.error) : (r.stderr ?? "").trim().split("\n").slice(-2).join(" | ") };
 }
 
 const ours = (expected: readonly string[]): string[] => expected.filter((l) => !l.startsWith("~ "));
+/** "I don't know how  to" (UCBLogo's) and ours compare equal. */
+const normal = (lines: readonly string[]): string => JSON.stringify(lines.map((l) => (l.startsWith("!") ? l.replace(/ {2,}/g, " ") : l)));
+/** A report line, cut short: a deep list can print as megabytes of brackets. */
+const brief = (v: unknown): string => {
+  const s = JSON.stringify(v);
+  return s.length > 300 ? `${s.slice(0, 300)}... (${s.length} characters)` : s;
+};
 
 const corpusPath = process.argv[2];
 if (!corpusPath) throw new Error("usage: node conformance.js corpus.json");
@@ -97,32 +200,43 @@ const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as Case[];
 
 let same = 0;
 let skipped = 0;
+let accepted = 0;
 const differ: string[] = [];
+const timedOut: string[] = [];
+const nowSame: string[] = [];
 let n = 0;
 const probe = ucblogo('print "ready', "probe");
-if (probe.lines?.[0] !== "ready") {
+if (probe.lines[0] !== "ready") {
   console.log(`conformance: couldn't run UCBLogo (${command.join(" ")}): ${probe.detail || "no output"}`);
   process.exitCode = 1;
 } else {
   for (const c of corpus) {
-    if (SKIP.test(c.src)) {
+    const key = `${c.group}: ${c.name}`;
+    if (SKIP.test(c.src) || SCREEN.has(key)) {
       skipped++;
       continue;
     }
     const want = ours(c.expected);
     const got = ucblogo(c.src, `c${n++}`);
-    if (got.lines !== null && JSON.stringify(got.lines) === JSON.stringify(want)) {
+    const match = !got.timedOut && normal(got.lines) === normal(want);
+    const reason = ACCEPTED.get(key);
+    if (match) {
       same++;
+      if (reason !== undefined) nowSame.push(key);
+    } else if (got.timedOut) {
+      timedOut.push(`TIMED OUT ${key}${reason ? ` (accepted: ${reason})` : ""}\n  source    ${brief(c.src)}\n  UCBLogo   ${brief(got.lines)} before ${got.detail}`);
+    } else if (reason !== undefined) {
+      accepted++;
     } else {
-      differ.push(
-        `DIFFERS ${c.group}: ${c.name}\n  source    ${JSON.stringify(c.src)}\n  ours      ${JSON.stringify(want)}\n  UCBLogo   ${
-          got.lines === null ? `(failed: ${got.detail})` : JSON.stringify(got.lines)
-        }`,
-      );
+      differ.push(`DIFFERS ${key}\n  source    ${brief(c.src)}\n  ours      ${brief(want)}\n  UCBLogo   ${brief(got.lines)}`);
     }
   }
   for (const d of differ) console.log(d);
-  console.log(`conformance: ${same} same as UCBLogo, ${differ.length} differ, ${skipped} skipped`);
+  for (const t of timedOut) console.log(t);
+  for (const k of nowSame) console.log(`NOW SAME ${k}: take it out of ACCEPTED (test/conformance.ts) and LOGO-DEVIATIONS.md`);
+  console.log(
+    `conformance: ${same} same as UCBLogo, ${differ.length} differ, ${accepted} accepted differences, ${timedOut.length} timed out, ${skipped} skipped`,
+  );
 
   // Timing: the same programs under both, on this machine. UCBLogo has no
   // clock, so it's timed from outside: a run with the work less one without.

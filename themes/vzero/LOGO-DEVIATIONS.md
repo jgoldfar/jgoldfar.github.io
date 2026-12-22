@@ -17,6 +17,12 @@ Each entry is one of:
   UCBLogo (report-only in Bitbucket CI); each of these will be confirmed,
   fixed, or moved to another kind once its report has been read.
 
+The first report (December 2026) has been read: the differences it found
+were fixed, or are entries here. Each test case that still differs on
+purpose is listed in `ACCEPTED` in `test/conformance.ts`, with its reason,
+so a report shows only new differences. Keep that list and this page in
+step.
+
 ## Not available
 
 | What | Kind | Notes |
@@ -38,7 +44,6 @@ Each entry is one of:
 | `setscreensize screensize` | Deliberate | Ours: change the screen's size (10 to 100,000 steps) for bigger designs. |
 | The pen starts in the site's ink `[13 38 43]`, the paper is `[98 98 96]` | Deliberate | So drawings keep the console's look; `pencolor` and `background` at the start output these lists, not palette numbers. |
 | Lines are at least 1.5 px wide on screen | Deliberate | `setpensize 1` stays legible on high-density screens. |
-| `setpensize [w h]` uses only the width | Browser | A canvas pen is round. |
 | Labels are upright, and stay 13 px at any scale | Deliberate | |
 | `turtlemode penmode` output lowercase words (`wrap`, `paint`) | Unconfirmed | UCBLogo may output uppercase. |
 | `penreverse` toggles with canvas `xor` | Browser | Antialiased edges can leave a faint trace; in SVG it draws as paint. |
@@ -46,19 +51,29 @@ Each entry is one of:
 | `fill` works on pixels, with a tolerance, and fills behind antialiased edges | Unconfirmed | UCBLogo's fill is by pixels too; its tolerance and edges may differ. It always paints (even in erase or reverse mode), and on the sheet it can reach the sheet's edge, not only the screen's. A drawing with fills saves as PNG only. |
 | `filled` fills with the even-odd rule, behind what's already drawn | Unconfirmed | A five-pointed star has a hole in the middle. Exact in SVG. |
 | `arc` draws nothing with the pen up | Unconfirmed | |
-| Palette entries 16 to 255 are black until set; colours 8 to 15 use our RGB values; RGB values outside 0 to 100 are refused | Unconfirmed | UCBLogo may clamp instead. |
+| Palette entries 16 to 255 are black until set; colours 8 to 15 use our RGB values | Deliberate | UCBLogo's unset entries have colours of its own. |
+| Colours come back exactly as set | Deliberate | UCBLogo keeps 16 bits a channel, so `setpc [100 50 0]` comes back as `[99.61 49.61 0]` there. |
+| A palette index past 255, an RGB value outside 0 to 100, changing colours 0 to 7, and a scrunch of 0 or less are errors | Deliberate | UCBLogo accepts them without a word. |
+| WRAP, WINDOW and FENCE are checked only on our 300 x 300 screen | Unconfirmed | UCBLogo's screen is its window, so `make conformance` skips those cases. Whether switching to WRAP or FENCE moves or refuses a turtle already off the screen is still to be confirmed. |
 
 ## The language
 
 | What | Kind | Notes |
 |---|---|---|
 | TO redefines a procedure without "already defined" | Deliberate | Friendlier at a console, where you retype a procedure to fix it. |
-| `map filter find reduce foreach cascade crossmap` and the loops are primitives | Deliberate | So a STOP or OUTPUT inside them leaves *your* procedure (UCBLogo uses library procedures and macros). As a result, `to find ...` says "find is a primitive". |
+| `map filter find reduce foreach cascade crossmap` and the loops are primitives | Deliberate | So a STOP or OUTPUT inside them leaves *your* procedure (UCBLogo uses library procedures and macros). As a result, `to find ...` says "find is a primitive", and their errors name them: "map doesn't like [c] as input", where UCBLogo's name its library's helpers ("firsts doesn't like [] as input in map1"). The same goes for `while for mditem mdsetitem` and backquote, and for MAP given an array. |
 | `arc label pc bg` and the other Phase 3 names are primitives | Deliberate | A procedure of your own by those names is refused. |
 | `bitand bitor bitxor bitnot ashift lshift` are 32-bit | Deliberate | UCBLogo uses a C long. |
 | `random pick` use their own seeded generator | Deliberate | `rerandom` repeats a sequence, but not UCBLogo's. |
 | `po` prints a procedure as PRINT would | Deliberate | Comments and bars aren't kept; UCBLogo keeps the typed text. |
 | `help "procedures` shows the topic, not the command | Deliberate | |
+| Clearer errors for some mistakes | Deliberate | `print 3 +` is "not enough inputs to +" (UCBLogo: "+ doesn't like [] as input"); `(3 4)` is "too much inside ()'s" (UCBLogo: "I don't know how to 3"); `sqrt -1` is an error (UCBLogo prints `-nan`); `?` and `#` outside a template are errors (UCBLogo: "? doesn't like 1 as input", and -1); `show run []` and `show if "false [1]` are "run didn't output to show" (UCBLogo: "Macro returned [] instead of a list"). |
+| A procedure redefined in the middle of a line takes its new inputs at once | Deliberate | UCBLogo goes on with the inputs it counted when it first read the line. |
+| TO or .MACRO inside a line is refused before the line runs | Deliberate | UCBLogo runs the line up to them first. |
+| TYPE's output ends when the typed line does | Deliberate | The console's next prompt starts a line. In UCBLogo `type 1` then `type 2` print `12`. |
+| PO and PONS write `make` and `pprop`, variables in the order made | Deliberate | UCBLogo writes `Make` and `Pprop`, in its hash table's order. |
+| `fd50` is "I don't know how to fd50" | Unconfirmed | UCBLogo printed no error in the conformance run; to look into. |
+| REMDUP and MEMBERP compare numerals as numbers (`1` and `1.0` are the same) | Unconfirmed | UCBLogo's REMDUP kept both `1` and `1.0`; the "numerals compared" test case asks which comparison it uses. |
 | `.macro`: "Macro returned nothing instead of a list" | Unconfirmed | The wording when a macro outputs nothing. |
 | The message in ERROR's list is a word | Unconfirmed | UCBLogo may give a list. |
 | "too many inputs to" for APPLY | Unconfirmed | |
@@ -66,7 +81,7 @@ Each entry is one of:
 | Lists built by primitives lose bar and backslash marks | Unconfirmed | So a word like `"\|(a)\|` built with WORD is split again when run. |
 | AND and OR don't short-circuit, and refuse lists | Unconfirmed | UCBLogo 6 may run list inputs left to right, stopping early. |
 | COUNT, FIRST and ITEM count UTF-16 units; REVERSE counts code points | Unconfirmed | To pick one (code points, so an emoji is one character). |
-| RUNPARSE writes unary minus as a word | Unconfirmed | UCBLogo writes `[print -:x]` as `[print minus :x]`. |
+| RUNPARSE writes unary minus as the word `minus` | Deliberate | UCBLogo writes `[print -:x]` as `[print 0 -- :x]`, a form of its own. |
 | `"abc~` then a new line `def` reads as `abcdef`; also after a comment | Unconfirmed | From the jslogo corpus. |
 | `{a b} @ 0` with spaces | Unconfirmed | From the jslogo corpus. |
 | `modulo 7 -4` is -1 (sign of the divisor) | Unconfirmed | jslogo gives -3. |
@@ -75,7 +90,6 @@ Each entry is one of:
 | FOR control lists with a several-word expression | Unconfirmed | |
 | Backslashes inside lists (`[a\;b]`) are kept | Unconfirmed | |
 | `mdarray [1 2 0]`, MAP of `"to` or `"while` | Unconfirmed | Left out of the jslogo cases until checked. |
-| MAP refuses an array: "map doesn't like {1 2} as input" | Unconfirmed | UCBLogo's MAP takes words and lists only; its error may come from inside its library and be worded differently. |
 
 ## Limits
 

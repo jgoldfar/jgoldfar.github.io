@@ -1,6 +1,6 @@
 ## Personal Website Generator for Jonathan Goldfarb
 
-* v2026.06.07
+* v2026.12.21
 
 Generated using [Hugo](http://gohugo.io/), orchestrated using Github Actions on a Unix-like platform with `make`, `curl`, and `git`.
 

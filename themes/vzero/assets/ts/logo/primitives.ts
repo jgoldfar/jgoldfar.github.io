@@ -195,11 +195,14 @@ function paletteIndex(name: string, v: Datum, min = 0): number {
 const color = (name: string, v: Datum): Color => (isList(v) ? rgb(name, v) : paletteIndex(name, v));
 const colorDatum = (c: Color): Datum => (typeof c === "number" ? c : listOf(...c));
 
-/** SETPENSIZE: a width, or [width height]; not negative. */
+/**
+ * SETPENSIZE: a width, or [width height]; not negative. The pen is round,
+ * so only the width counts: PENSIZE then outputs [width width], as UCBLogo.
+ */
 function penSize(name: string, v: Datum): readonly [number, number] {
   const [w, h] = isList(v) ? point(name, v) : ([num(name, v), num(name, v)] as const);
   if (!(w >= 0 && h >= 0 && w < Infinity && h < Infinity)) throw bad(name, v);
-  return [w, h];
+  return [w, w];
 }
 
 fn("setpencolor setpc", (vm, a, n) => vm.turtle.setPenColor(color(n, a[0]!)), 1);
@@ -544,7 +547,12 @@ function oneChar(name: string, v: Datum): string {
 }
 fn("fput", (_, a, n) => {
   const b = a[1]!;
-  return isList(b) ? b.cons(a[0]!) : oneChar(n, a[0]!) + word(n, b);
+  if (isList(b)) return b.cons(a[0]!);
+  const w = word(n, b);
+  // UCBLogo names the word it couldn't put a letter into, not the letter.
+  const c = isList(a[0]!) ? "" : word(n, a[0]!);
+  if (c.length !== 1) throw bad(n, b);
+  return c + w;
 }, 2);
 fn("lput", (_, a, n) => {
   const b = a[1]!;
@@ -1309,7 +1317,7 @@ function fill(l: LogoList, name: string, vals: readonly Datum[], pos: { i: numbe
       if (u.prefix !== "") out.push(u.prefix + word(name, v));
       else if (!u.splice) out.push(v);
       else if (isList(v)) for (const x of v) out.push(x);
-      else throw bad(name, v);
+      else out.push(word(name, v)); // a word goes in whole, as SENTENCE would put it (UCBLogo)
       i += u.width;
       continue;
     }
@@ -1323,7 +1331,8 @@ function fill(l: LogoList, name: string, vals: readonly Datum[], pos: { i: numbe
 /**
  * ` [a ,[sum 1 2] ,@[bf [x y z]]] outputs [a 3 y z]: the list with each
  * , and its instruction list replaced by that list's value, and each ,@
- * by the members of its list's value, in sublists too.
+ * by the members of its list's value (a word's value goes in whole), in
+ * sublists too.
  */
 control(
   "`",
@@ -1399,8 +1408,8 @@ function printout(vm: Interpreter, c: Contents, titlesOnly: boolean): void {
       vm.print(vm.title(p));
       return;
     }
-    if (i > 0) vm.print("");
     for (const line of vm.definition(p)) vm.print(line);
+    vm.print(""); // after each definition, as UCBLogo
   });
   for (const v of c.vars) vm.print(`make "${v} ${source(vm.lookup(v))}`);
   for (const pl of c.plists) {
