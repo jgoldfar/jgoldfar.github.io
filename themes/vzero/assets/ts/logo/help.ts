@@ -27,17 +27,19 @@ export type DocsState = Docs | "loading" | "unavailable";
 
 export const SUMMARY = [
   "Turtle:   fd bk lt rt  pu pd  home cs clean  setxy setpos seth  st ht",
+  "Pen:      setpc setpensize  penpaint penerase penreverse  setbg  label arc",
   "Control:  repeat for while  if ifelse case cond  stop output  catch throw",
   "Data:     make local thing  print show type  first bf last bl item count",
   "          fput lput list se word  array setitem  apply invoke",
   "Define:   to square :size   (then the body lines, then)   end",
-  'Details:  help "turtle (or "control "words "math "logic "variables',
-  '          "procedures "console) describes each command; help "fd one.',
+  'Details:  help "turtle (or "pen "control "words "math "logic',
+  '          "variables "procedures "console) describes each command;',
+  '          help "fd describes one.',
   "Stop interrupts a program; Esc or bye closes the console.",
 ];
 
 /** Topic names SUMMARY mentions (for the test). */
-export const SUMMARY_TOPICS = ["turtle", "control", "words", "math", "logic", "variables", "procedures", "console"];
+export const SUMMARY_TOPICS = ["turtle", "pen", "control", "words", "math", "logic", "variables", "procedures", "console"];
 
 export function help(vm: Interpreter, prims: ReadonlyMap<string, Prim>, topic: string | undefined): void {
   const say = (s: string): void => vm.print(s, "info");

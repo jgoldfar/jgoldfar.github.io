@@ -16,6 +16,7 @@ import { badInput as bad, printForm, showForm, toNumber, wordText } from "./form
 import { help } from "./help.ts";
 import type { Interpreter } from "./interpreter.ts";
 import { read } from "./reader.ts";
+import { FIRST_SETTABLE, MAX_SCREEN, MIN_SCREEN, PALETTE_SIZE, type Color, type Rgb } from "./turtle.ts";
 import type { Contents } from "./workspace.ts";
 import { E, isArray, isList, isWord, listOf, LogoArray, LogoError, LogoList, MAX_BUILD, type Datum } from "./types.ts";
 
@@ -143,6 +144,88 @@ function point(name: string, v: Datum): readonly [number, number] {
 
 fn("setpos", (vm, a, n) => vm.turtle.moveTo(...point(n, a[0]!)), 1);
 fn("towards", (vm, a, n) => vm.turtle.towards(...point(n, a[0]!)), 1);
+
+// The screen: its edge, size and scrunch.
+
+fn("wrap", (vm) => vm.turtle.setEdge("wrap"), 0);
+fn("window", (vm) => vm.turtle.setEdge("window"), 0);
+fn("fence", (vm) => vm.turtle.setEdge("fence"), 0);
+fn("turtlemode", (vm) => vm.turtle.edge, 0);
+fn(
+  "setscreensize",
+  (vm, a, n) => {
+    const v = a[0]!;
+    const [w, h] = isList(v) ? point(n, v) : ([num(n, v), num(n, v)] as const);
+    if (!(w >= MIN_SCREEN && h >= MIN_SCREEN && w <= MAX_SCREEN && h <= MAX_SCREEN)) throw bad(n, v);
+    vm.turtle.setScreen(w, h);
+  },
+  1,
+);
+fn("screensize", (vm) => listOf(...vm.turtle.screen), 0);
+fn(
+  "setscrunch",
+  (vm, a, n) => {
+    const s = [num(n, a[0]!), num(n, a[1]!)] as const;
+    // Positive and not extreme, so the edge (screen / scrunch) stays a sane number of steps.
+    s.forEach((x, i) => {
+      if (!(x >= 1e-3 && x <= 1e3)) throw bad(n, a[i]!);
+    });
+    vm.turtle.setScrunch(...s);
+  },
+  2,
+);
+fn("scrunch", (vm) => listOf(...vm.turtle.scrunch), 0);
+
+// Pen and colour: a colour is a palette index or [red green blue], 0-100.
+
+function rgb(name: string, v: Datum): Rgb {
+  const l = list(name, v);
+  if (l.length !== 3) throw bad(name, v);
+  const c = [num(name, l.at(0)!), num(name, l.at(1)!), num(name, l.at(2)!)] as const;
+  if (c.some((x) => !(x >= 0 && x <= 100))) throw bad(name, v);
+  return c;
+}
+
+function paletteIndex(name: string, v: Datum, min = 0): number {
+  const i = int(name, v);
+  if (i < min || i >= PALETTE_SIZE) throw bad(name, v);
+  return i;
+}
+
+const color = (name: string, v: Datum): Color => (isList(v) ? rgb(name, v) : paletteIndex(name, v));
+const colorDatum = (c: Color): Datum => (typeof c === "number" ? c : listOf(...c));
+
+/** SETPENSIZE: a width, or [width height]; not negative. */
+function penSize(name: string, v: Datum): readonly [number, number] {
+  const [w, h] = isList(v) ? point(name, v) : ([num(name, v), num(name, v)] as const);
+  if (!(w >= 0 && h >= 0 && w < Infinity && h < Infinity)) throw bad(name, v);
+  return [w, h];
+}
+
+fn("setpencolor setpc", (vm, a, n) => vm.turtle.setPenColor(color(n, a[0]!)), 1);
+fn("pencolor pc", (vm) => colorDatum(vm.turtle.penColor), 0);
+fn("setpensize", (vm, a, n) => vm.turtle.setPenSize(...penSize(n, a[0]!)), 1);
+fn("pensize", (vm) => listOf(...vm.turtle.penSize), 0);
+fn("penpaint ppt", (vm) => vm.turtle.setMode("paint"), 0);
+fn("penerase pe", (vm) => vm.turtle.setMode("erase"), 0);
+fn("penreverse px", (vm) => vm.turtle.setMode("reverse"), 0);
+fn("penmode", (vm) => vm.turtle.mode, 0);
+fn("setbackground setbg", (vm, a, n) => vm.turtle.setBackground(color(n, a[0]!)), 1);
+fn("background bg", (vm) => colorDatum(vm.turtle.background), 0);
+fn("setpalette", (vm, a, n) => vm.turtle.setPalette(paletteIndex(n, a[0]!, FIRST_SETTABLE), rgb(n, a[1]!)), 2);
+fn("palette", (vm, a, n) => listOf(...vm.turtle.rgb(paletteIndex(n, a[0]!))), 1);
+fn("label", (vm, a) => vm.turtle.label(printForm(a[0]!)), 1);
+fn(
+  "arc",
+  (vm, a, n) => {
+    const angle = num(n, a[0]!);
+    const radius = num(n, a[1]!);
+    if (!Number.isFinite(angle)) throw bad(n, a[0]!);
+    if (!Number.isFinite(radius)) throw bad(n, a[1]!);
+    vm.turtle.arc(angle, radius);
+  },
+  2,
+);
 
 // Output --------------------------------------------------------------------
 

@@ -1,0 +1,3 @@
+; Rainbow: a square spiral that changes colour and grows bolder as it turns
+cs
+for [i 1 100] [setpc item 1 + modulo :i 6 [4 14 6 2 1 13] setpensize 1 + :i / 40 fd :i * 2 rt 89]

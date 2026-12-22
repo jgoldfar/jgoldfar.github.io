@@ -7,10 +7,35 @@
 /** "echo": a line of a loaded program, shown as if typed. */
 export type PrintKind = "out" | "error" | "info" | "echo";
 
+/**
+ * PENPAINT draws; PENERASE rubs out to the paper; PENREVERSE toggles, so
+ * drawing the same line twice removes it.
+ */
+export type PenMode = "paint" | "erase" | "reverse";
+
+/** How later lines, arcs and labels are drawn: a CSS colour, a width in turtle steps, a mode. */
+export interface PenEvent {
+  readonly t: "pen";
+  readonly color: string;
+  readonly width: number;
+  readonly mode: PenMode;
+}
+
 export type DrawEvent =
   /** Turtle moves in a straight line, drawing if `pen`. */
   | { readonly t: "move"; readonly pen: boolean; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
   | { readonly t: "turn"; readonly h: number }
+  | PenEvent
+  /** SETBACKGROUND: the paper's colour (CSS). */
+  | { readonly t: "bg"; readonly color: string }
+  /** ARC centred on (x, y), from heading h clockwise through a degrees (an ellipse when scrunched). */
+  | { readonly t: "arc"; readonly x: number; readonly y: number; readonly rx: number; readonly ry: number; readonly h: number; readonly a: number }
+  /** The turtle reappears at (x, y) without drawing: it crossed the edge in WRAP mode, or SETSCRUNCH moved it. */
+  | { readonly t: "jump"; readonly x: number; readonly y: number }
+  /** SETSCREENSIZE: the area the sheet shows, in screen units. */
+  | { readonly t: "screen"; readonly w: number; readonly h: number }
+  /** LABEL: text with its lower left at (x, y). */
+  | { readonly t: "label"; readonly x: number; readonly y: number; readonly text: string }
   /** CLEARSCREEN: erase the drawing, turtle home. */
   | { readonly t: "clear" }
   /** CLEAN: erase the drawing, turtle stays. */

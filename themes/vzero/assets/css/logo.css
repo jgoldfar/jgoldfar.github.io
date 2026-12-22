@@ -4,7 +4,8 @@
  * download it. Uses main.css's --accent if present.
  *
  * Colour pairs meet WCAG AA: --logo-text, --logo-dim (7.3:1), --logo-accent
- * and --logo-error on --logo-bg; --logo-ink on --logo-paper (6.7:1).
+ * and --logo-error on --logo-bg; the starting pen colour (DEFAULT_INK in
+ * ts/logo/turtle.ts, #21616e) on --logo-paper (6.7:1).
  */
 .logo-console {
   --logo-bg: #13262a;
@@ -15,7 +16,8 @@
   --logo-error: #ffb4a8;
   --logo-paper: #fbfaf4;
   --logo-grid: rgb(56 167 187 / 0.14);
-  --logo-ink: #20616d;
+  /* The sheet outside the turtle's screen (sheet.ts). */
+  --logo-margin: rgb(19 38 42 / 0.05);
   --logo-turtle: #c2410c;
   --logo-font: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
   --logo-ease: 0.28s cubic-bezier(0.2, 0, 0, 1);

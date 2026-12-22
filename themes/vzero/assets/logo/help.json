@@ -26,7 +26,35 @@
         "ycor": ["", "Outputs the turtle's y coordinate."],
         "pos": ["", "Outputs the turtle's position as a list [x y]."],
         "heading": ["", "Outputs the direction the turtle faces, in degrees clockwise from up."],
-        "towards": ["[x y]", "Outputs the heading that would point the turtle at a point."]
+        "towards": ["[x y]", "Outputs the heading that would point the turtle at a point."],
+        "wrap": ["", "At the screen's edge, the turtle carries on from the opposite edge (the usual mode)."],
+        "window": ["", "The turtle can leave the screen and carry on out of sight."],
+        "fence": ["", "The turtle stops at the screen's edge with an error."],
+        "turtlemode": ["", "Outputs wrap, window or fence."],
+        "setscreensize": ["size", "Sets how many steps the screen is across (300 at first), or [width height]; the drawing scales to fit. Not in UCBLogo."],
+        "screensize": ["", "Outputs the screen's size as [width height]. Not in UCBLogo."],
+        "setscrunch": ["xscale yscale", "Stretches what's drawn from now on: 2 1 makes it twice as wide."],
+        "scrunch": ["", "Outputs the scrunch as [xscale yscale]."]
+      }
+    },
+    {
+      "name": "pen",
+      "title": "Pen and colour",
+      "commands": {
+        "setpencolor": ["colour", "Sets the pen's colour: a palette number (0 black, 1 blue, 2 green, 4 red, 14 orange...) or [red green blue] from 0 to 100."],
+        "pencolor": ["", "Outputs the pen's colour, as a number or a list, however it was set."],
+        "setpensize": ["width", "Sets how thick lines are, in turtle steps (or [width height])."],
+        "pensize": ["", "Outputs the pen's size as [width height]."],
+        "penpaint": ["", "Puts the pen down to draw in its colour (the usual mode)."],
+        "penerase": ["", "Puts the pen down to rub out whatever it passes over."],
+        "penreverse": ["", "Puts the pen down to toggle what it passes over: draw a line twice and it disappears."],
+        "penmode": ["", "Outputs paint, erase or reverse."],
+        "setbackground": ["colour", "Colours the paper behind the drawing, as setpencolor takes a colour."],
+        "background": ["", "Outputs the paper's colour."],
+        "setpalette": ["number [red green blue]", "Changes a palette colour, 8 or above, for lines drawn from now on."],
+        "palette": ["number", "Outputs a palette colour as [red green blue]."],
+        "label": ["text", "Writes a word or list on the drawing, starting at the turtle, even with the pen up."],
+        "arc": ["degrees radius", "Draws part of a circle around the turtle, clockwise from where it faces; the turtle stays put."]
       }
     },
     {

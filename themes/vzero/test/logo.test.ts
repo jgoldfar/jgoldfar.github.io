@@ -13,6 +13,7 @@ import { SUMMARY, SUMMARY_TOPICS, type Docs } from "../assets/ts/logo/help.ts";
 import { PRIMS, type Prim } from "../assets/ts/logo/primitives.ts";
 import { isLogoHash, MAX_SHARE, sharedProgram, shareHash } from "../assets/ts/logo/prefs.ts";
 import { incomplete, literalAt, read, splitProgram } from "../assets/ts/logo/reader.ts";
+import { DEFAULT_INK, DEFAULT_PEN, hex, MAX_WRAPS } from "../assets/ts/logo/turtle.ts";
 import { listOf, LogoArray } from "../assets/ts/logo/types.ts";
 import { jslogoCases } from "./jslogo-cases.ts";
 
@@ -261,6 +262,50 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   ["towards", "print towards [100 0]\nprint towards [0 -5]", ["90", "180"]],
   ["clearscreen goes home", "fd 10 rt 45 cs\nshow pos\nprint heading", ["[0 0]", "0"]],
   ["pen state", "pu\nprint pendownp\npd\nprint pendownp", ["false", "true"]],
+
+  // Pen and colour (Phase 3). The starting ink is the site's, not black: a deviation.
+  ["default pen colour", "show pencolor", ["[13 38 43]"]],
+  ["pen colour by number", "setpc 4\nprint pc", ["4"]],
+  ["pen colour by rgb", "setpencolor [100 50 0]\nshow pencolor", ["[100 50 0]"]],
+  ["pen colour index too big", "setpc 256", ["! setpc doesn't like 256 as input"]],
+  ["pen colour not an integer", "setpc 1.5", ["! setpc doesn't like 1.5 as input"]],
+  ["pen colour rgb out of range", "setpc [0 0 101]", ["! setpc doesn't like [0 0 101] as input"]],
+  ["pen colour rgb needs three", "setpc [0 0]", ["! setpc doesn't like [0 0] as input"]],
+  ["palette standard colour", "show palette 14", ["[100 64 0]"]],
+  ["setpalette", "setpalette 8 [10 20 30]\nshow palette 8", ["[10 20 30]"]],
+  ["setpalette keeps 0-7", "setpalette 7 [0 0 0]", ["! setpalette doesn't like 7 as input"]],
+  ["unset palette entry is black", "show palette 200", ["[0 0 0]"]],
+  ["default pen size", "show pensize", ["[1 1]"]],
+  ["pen size by number", "setpensize 3\nshow pensize", ["[3 3]"]],
+  ["pen size by list", "setpensize [2 4]\nshow pensize", ["[2 4]"]],
+  ["pen size negative", "setpensize -1", ["! setpensize doesn't like -1 as input"]],
+  ["default pen mode", "print penmode", ["paint"]],
+  ["penerase puts the pen down", "pu penerase\nprint penmode\nprint pendownp", ["erase", "true"]],
+  ["penreverse then penpaint", "px ppt\nprint penmode", ["paint"]],
+  ["pendown keeps the mode", "pe pu pd\nprint penmode", ["erase"]],
+  ["default background", "show background", ["[98 98 96]"]],
+  ["setbackground", "setbg 1\nprint bg", ["1"]],
+  ["clearscreen keeps the pen", "setpc 2 setpensize 5 cs\nprint pc\nshow pensize", ["2", "[5 5]"]],
+  ["label needs an input", "label", ["! not enough inputs to label"]],
+  ["arc leaves the turtle", "rt 30 arc 90 50\nshow pos\nprint heading", ["[0 0]", "30"]],
+
+  // The screen's edge (Phase 3): 300 x 300 steps, WRAP by default.
+  ["default turtle mode", "print turtlemode", ["wrap"]],
+  ["wrap at the right edge", "setxy 160 0\nshow pos", ["[-140 0]"]],
+  ["wrap several times", "fd 1000\nshow pos", ["[0 100]"]],
+  ["fence stops at the edge", "fence\nfd 200\nshow pos", ["! turtle out of bounds", "[0 0]"]],
+  ["window lets the turtle go", "window\nsetxy 1000 0\nshow pos", ["[1000 0]"]],
+  ["wrap brings the turtle back", "window setxy 400 0 wrap\nshow pos", ["[100 0]"]],
+  ["fence refuses a turtle outside", "window setxy 400 0 fence\nprint turtlemode", ["! turtle out of bounds", "window"]],
+  ["a long slanted move finishes on screen", "rt 1 fd 1e9\nprint and (abs xcor) <= 150 (abs ycor) <= 150", ["true"]],
+  ["default screen size", "show screensize", ["[300 300]"]],
+  ["a bigger screen", "setscreensize 1000\nsetxy 400 0\nshow pos", ["[400 0]"]],
+  ["a wide screen", "setscreensize [600 200]\nsety 150\nshow pos", ["[0 -50]"]],
+  ["a smaller screen brings the turtle back", "setxy 100 0 setscreensize 100\nshow pos", ["[0 0]"]],
+  ["screen size too small", "setscreensize 5", ["! setscreensize doesn't like 5 as input"]],
+  ["default scrunch", "show scrunch", ["[1 1]"]],
+  ["scrunch moves the edge", "setscrunch 2 1\nsetxy 100 0\nshow pos", ["[-50 0]"]],
+  ["scrunch must be positive", "setscrunch 0 1", ["! setscrunch doesn't like 0 as input"]],
 ];
 
 for (const [name, src, expected] of cases) check(name, transcript(src), expected);
@@ -274,6 +319,34 @@ check(
   run("fd 10 print 1 fd 10").map((e) => e.t),
   ["move", "print", "move"],
 );
+
+// Pen, colour, arc and label events (what the sheet draws from).
+const only = <T extends DrawEvent["t"]>(t: T, src: string): Extract<DrawEvent, { t: T }>[] =>
+  run(src).filter((e): e is Extract<DrawEvent, { t: T }> => e.t === t);
+check("default pen is the site ink", DEFAULT_PEN, { t: "pen", color: hex(DEFAULT_INK), width: 1, mode: "paint" });
+check("site ink in hex", hex(DEFAULT_INK), "#21616e");
+check("setpc emits the resolved colour", only("pen", "setpc 4"), [{ t: "pen", color: "#ff0000", width: 1, mode: "paint" }]);
+check("rgb colours scale 0-100", only("pen", "setpc [100 50 0]").map((e) => e.color), ["#ff8000"]);
+check("pen size and mode in the event", only("pen", "setpensize 3 pe").at(-1), { t: "pen", color: "#21616e", width: 3, mode: "erase" });
+check(
+  "setpalette recolours a pen using that entry",
+  only("pen", "setpc 8 setpalette 8 [100 0 0] setpalette 9 [0 0 100]").map((e) => e.color),
+  ["#9c613b", "#ff0000"],
+);
+check("setbackground emits the paper colour", only("bg", "setbg 2"), [{ t: "bg", color: "#00ff00" }]);
+check("arc event", only("arc", "rt 90 arc 90 -50"), [{ t: "arc", x: 0, y: 0, rx: 50, ry: 50, h: 90, a: 90 }]);
+check("wrap splits the line", linesDrawn("setxy 160 0"), 2);
+check("wrap jumps to the other edge", only("jump", "setxy 160 0"), [{ t: "jump", x: -150, y: 0 }]);
+check("wrap: a long move is capped", linesDrawn("rt 1 fd 1e9") <= MAX_WRAPS + 1, true);
+check("scrunched moves are in screen units", only("move", "setscrunch 2 1 setxy 50 0"), [
+  { t: "move", pen: true, x0: 0, y0: 0, x1: 100, y1: 0 },
+]);
+check("setscrunch moves the turtle on screen", only("jump", "setxy 10 10 setscrunch 2 1"), [{ t: "jump", x: 20, y: 10 }]);
+check("setscreensize event", only("screen", "setscreensize [600 200]"), [{ t: "screen", w: 600, h: 200 }]);
+check("arc with the pen up draws nothing", only("arc", "pu arc 90 50").length, 0);
+check("label event, even with the pen up", only("label", "pu setxy 10 20 label [hi there]"), [
+  { t: "label", x: 10, y: 20, text: "hi there" },
+]);
 
 // Prompts
 {
