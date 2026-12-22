@@ -288,6 +288,11 @@ export class Turtle {
     this.out.push({ t: "label", x: this.x * this.scrunch[0], y: this.y * this.scrunch[1], text });
   }
 
+  /** FILL: floods the region under the turtle, out to anything drawn, in the pen colour (pen up or down). */
+  fill(): void {
+    this.out.push({ t: "fill", x: this.x * this.scrunch[0], y: this.y * this.scrunch[1] });
+  }
+
   /**
    * ARC: part of a circle centred on the turtle, from its heading clockwise
    * through `angle` degrees (anticlockwise if negative); the turtle stays.

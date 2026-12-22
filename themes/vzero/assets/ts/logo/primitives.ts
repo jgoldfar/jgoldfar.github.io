@@ -214,6 +214,7 @@ fn("setbackground setbg", (vm, a, n) => vm.turtle.setBackground(color(n, a[0]!))
 fn("background bg", (vm) => colorDatum(vm.turtle.background), 0);
 fn("setpalette", (vm, a, n) => vm.turtle.setPalette(paletteIndex(n, a[0]!, FIRST_SETTABLE), rgb(n, a[1]!)), 2);
 fn("palette", (vm, a, n) => listOf(...vm.turtle.rgb(paletteIndex(n, a[0]!))), 1);
+fn("fill", (vm) => vm.turtle.fill(), 0);
 fn("label", (vm, a) => vm.turtle.label(printForm(a[0]!)), 1);
 fn(
   "arc",

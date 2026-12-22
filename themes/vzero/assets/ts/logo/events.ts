@@ -34,6 +34,8 @@ export type DrawEvent =
   | { readonly t: "jump"; readonly x: number; readonly y: number }
   /** SETSCREENSIZE: the area the sheet shows, in screen units. */
   | { readonly t: "screen"; readonly w: number; readonly h: number }
+  /** FILL: the region around (x, y), bounded by anything drawn, in the pen colour. */
+  | { readonly t: "fill"; readonly x: number; readonly y: number }
   /** LABEL: text with its lower left at (x, y). */
   | { readonly t: "label"; readonly x: number; readonly y: number; readonly text: string }
   /** CLEARSCREEN: erase the drawing, turtle home. */

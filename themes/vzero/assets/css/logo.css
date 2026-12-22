@@ -256,6 +256,16 @@
   anchor-name: --logo-examples;
 }
 
+/* Save: the same kind of menu, under its own button. */
+.logo-console__save {
+  anchor-name: --logo-save;
+}
+
+.logo-console__menu--save {
+  width: auto;
+  min-width: 14rem;
+}
+
 .logo-console__menu {
   width: min(22rem, calc(100vw - 2rem));
   max-height: min(26rem, 70vh);
@@ -295,6 +305,10 @@
     position-try-fallbacks: flip-inline;
     inset: auto;
     margin: 0.3rem 0 0;
+  }
+
+  .logo-console__menu--save {
+    position-anchor: --logo-save;
   }
 }
 

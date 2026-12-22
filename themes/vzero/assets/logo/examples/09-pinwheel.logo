@@ -1,0 +1,3 @@
+; Pinwheel: four triangles, each filled with fill from a point inside it
+cs
+repeat 4 [setpc item repcount [4 14 1 2] repeat 3 [fd 100 rt 120] rt 30 pu fd 30 fill bk 30 pd rt 60]

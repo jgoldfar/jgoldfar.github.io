@@ -61,6 +61,8 @@ class LogoConsole {
   private readonly examplesButton = el("button", "logo-console__button logo-console__examples", "Examples");
   private readonly examplesMenu = el("div", "logo-console__menu");
   private readonly shareButton = el("button", "logo-console__button", "Share");
+  private readonly saveButton = el("button", "logo-console__button logo-console__save", "Save");
+  private readonly saveMenu = el("div", "logo-console__menu logo-console__menu--save");
   private readonly paper = el("canvas", "logo-console__paper");
   private readonly queue = new EventQueue();
   private readonly interp: Interpreter;
@@ -118,7 +120,17 @@ class LogoConsole {
     this.shareButton.title = "Copy a link that loads your procedures and last command";
     this.shareButton.addEventListener("click", () => this.share());
 
-    bar.append(title, hint, pref, this.examplesButton, this.examplesMenu, this.shareButton, this.stopButton, close);
+    this.saveButton.type = "button";
+    this.saveMenu.id = "logo-console-save";
+    this.saveMenu.popover = "auto";
+    this.saveMenu.setAttribute("aria-label", "Save the drawing");
+    this.saveButton.popoverTargetElement = this.saveMenu;
+    this.saveMenu.append(
+      this.menuItem("PNG image", "A picture of the screen, for sharing", () => this.savePNG()),
+      this.menuItem("SVG drawing", "Lines that stay sharp at any size", () => this.saveSVG()),
+    );
+
+    bar.append(title, hint, pref, this.examplesButton, this.examplesMenu, this.shareButton, this.saveButton, this.saveMenu, this.stopButton, close);
 
     const sprite = el("canvas", "logo-console__sprite");
     sprite.setAttribute("aria-hidden", "true");
@@ -240,6 +252,52 @@ class LogoConsole {
     );
   }
 
+  /** A button in a popover menu: a name, a line about it, and what it does (the menu closes first). */
+  private menuItem(name: string, about: string, action: () => void): HTMLButtonElement {
+    const b = el("button", "logo-console__example");
+    b.type = "button";
+    b.append(el("span", "logo-console__example-name", name), el("span", "logo-console__example-about", about));
+    b.addEventListener("click", () => {
+      b.parentElement?.hidePopover();
+      action();
+    });
+    return b;
+  }
+
+  /** Save: the screen as a file, without the turtle or the graph paper. */
+  private savePNG(): void {
+    this.sheet.flush();
+    this.sheet.png().then(
+      (blob) => (blob ? this.download(blob, "logo-drawing.png") : this.say("The drawing couldn't be saved.", "error")),
+      () => this.say("The drawing couldn't be saved.", "error"),
+    );
+  }
+
+  private saveSVG(): void {
+    this.sheet.flush();
+    const svg = this.sheet.svg();
+    if (svg === "fills") this.say("Fills are pixels, so this drawing saves as a PNG image only.", "error");
+    else if (svg === "too big") this.say("This drawing is too big to save as SVG; a PNG image still works.", "error");
+    else this.download(new Blob([svg], { type: "image/svg+xml" }), "logo-drawing.svg");
+  }
+
+  private download(blob: Blob, name: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = el("a");
+    a.href = url;
+    a.download = name;
+    this.dialog.append(a); // inside the modal, so the click isn't blocked
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    this.say(`Saved ${name}.`);
+  }
+
+  private say(text: string, kind: PrintKind = "info"): void {
+    this.append(text, kind);
+    this.flushTranscript();
+  }
+
   close(): void {
     if (this.dialog.open) this.dialog.close();
   }
@@ -294,6 +352,7 @@ class LogoConsole {
       this.stopButton.disabled = false;
       this.examplesButton.disabled = true;
       this.shareButton.disabled = true;
+      this.saveButton.disabled = true;
       this.ps.textContent = "";
     }
     this.kick();
@@ -328,15 +387,10 @@ class LogoConsole {
     const items = examples.map((ex) => {
       // "Tree: every branch grows..." is the button "Tree" and its description.
       const [name = ex.title, about = ""] = ex.title.split(/:\s*/, 2);
-      const b = el("button", "logo-console__example");
-      b.type = "button";
-      b.append(el("span", "logo-console__example-name", name), el("span", "logo-console__example-about", about));
-      b.addEventListener("click", () => {
-        this.examplesMenu.hidePopover();
+      return this.menuItem(name, about, () => {
         this.lastCommands = splitProgram(ex.source).commands.join("\n");
         this.runProgram(ex.source);
       });
-      return b;
     });
     this.examplesMenu.replaceChildren(...items);
     this.examplesButton.hidden = false;
@@ -395,6 +449,7 @@ class LogoConsole {
     this.stopButton.disabled = true;
     this.examplesButton.disabled = false;
     this.shareButton.disabled = false;
+    this.saveButton.disabled = false;
     this.ps.textContent = this.interp.prompt;
     this.paper.setAttribute("aria-label", this.sheet.describe());
     if (this.dialog.open && (stopHadFocus || document.activeElement === document.body)) this.input.focus();

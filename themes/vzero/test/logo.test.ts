@@ -13,6 +13,8 @@ import { SUMMARY, SUMMARY_TOPICS, type Docs } from "../assets/ts/logo/help.ts";
 import { PRIMS, type Prim } from "../assets/ts/logo/primitives.ts";
 import { isLogoHash, MAX_SHARE, sharedProgram, shareHash } from "../assets/ts/logo/prefs.ts";
 import { incomplete, literalAt, read, splitProgram } from "../assets/ts/logo/reader.ts";
+import { DisplayList } from "../assets/ts/logo/display.ts";
+import { toSVG } from "../assets/ts/logo/svg.ts";
 import { DEFAULT_INK, DEFAULT_PEN, hex, MAX_WRAPS } from "../assets/ts/logo/turtle.ts";
 import { listOf, LogoArray } from "../assets/ts/logo/types.ts";
 import { jslogoCases } from "./jslogo-cases.ts";
@@ -347,6 +349,43 @@ check("arc with the pen up draws nothing", only("arc", "pu arc 90 50").length, 0
 check("label event, even with the pen up", only("label", "pu setxy 10 20 label [hi there]"), [
   { t: "label", x: 10, y: 20, text: "hi there" },
 ]);
+check("fill event at the turtle, pen up or down", only("fill", "rt 90 pu fd 20 fill"), [{ t: "fill", x: 20, y: 0 }]);
+
+// The display list and SVG (what the sheet redraws and saves).
+const recorded = (src: string): DisplayList => {
+  const list = new DisplayList();
+  for (const e of run(src)) list.apply(e);
+  return list;
+};
+const svgOf = (src: string): string[] =>
+  toSVG(recorded(src), { width: 300, height: 300, background: "#fafaf5", minWidth: 1, labelSize: 10, font: "mono" }).split("\n");
+const STROKE = 'fill="none" stroke="#21616e" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"';
+check("svg of one line", svgOf("fd 10"), [
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 300 300" width="300" height="300">',
+  '<rect x="-150" y="-150" width="300" height="300" fill="#fafaf5"/>',
+  `<path d="M0 0L0 -10" ${STROKE}/>`,
+  "</svg>",
+]);
+check("svg joins lines, moves over gaps", svgOf("fd 10 rt 90 fd 10 pu fd 10 pd fd 10").slice(2, -1), [
+  `<path d="M0 0L0 -10L10 -10M20 -10L30 -10" ${STROKE}/>`,
+]);
+check(
+  "svg: a new pen starts a new path",
+  svgOf("fd 10 setpc 4 setpensize 3 fd 10").filter((l) => l.startsWith("<path")).map((l) => /stroke="([^"]+)" stroke-width="([^"]+)"/.exec(l)?.slice(1)),
+  [["#21616e", "1"], ["#ff0000", "3"]],
+);
+check("svg: erasing draws in the background", svgOf("pe fd 10")[2]?.includes('stroke="#fafaf5"'), true);
+check("svg arc, clockwise from the heading", svgOf("rt 90 arc 90 50")[2], `<path d="M50 0A50 50 0 0 1 0 50" ${STROKE}/>`);
+check("svg: a whole circle is an ellipse", svgOf("arc 360 20")[2], `<ellipse cx="0" cy="0" rx="20" ry="20" ${STROKE}/>`);
+check(
+  "svg label, upright and escaped",
+  svgOf('pu setxy 10 20 label "a<b')[2],
+  '<text x="10" y="-20" font-family="mono" font-size="10" fill="#21616e">a&lt;b</text>',
+);
+check("display list counts lines and arcs", recorded("fd 10 arc 90 10 label 1").drawn, 2);
+check("display list knows about fills", recorded("fill").has((e) => e.t === "fill"), true);
+check("clearscreen forgets the fills", recorded("fill cs").has((e) => e.t === "fill"), false);
+check("svg after clearscreen keeps the pen", svgOf("setpc 4 fd 10 cs fd 5")[2]?.includes('d="M0 0L0 -5" fill="none" stroke="#ff0000"'), true);
 
 // Prompts
 {

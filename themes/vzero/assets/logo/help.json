@@ -53,6 +53,7 @@
         "background": ["", "Outputs the paper's colour."],
         "setpalette": ["number [red green blue]", "Changes a palette colour, 8 or above, for lines drawn from now on."],
         "palette": ["number", "Outputs a palette colour as [red green blue]."],
+        "fill": ["", "Floods the area around the turtle, out to the lines around it, with the pen colour."],
         "label": ["text", "Writes a word or list on the drawing, starting at the turtle, even with the pen up."],
         "arc": ["degrees radius", "Draws part of a circle around the turtle, clockwise from where it faces; the turtle stays put."]
       }
