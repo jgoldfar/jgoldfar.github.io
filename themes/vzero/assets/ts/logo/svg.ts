@@ -1,7 +1,8 @@
 /**
  * The drawing as an SVG file, from the display list: the turtle's screen
  * (SETSCREENSIZE) as the viewBox, one unit a screen unit, on the
- * background colour. Exact for PENPAINT lines, arcs and labels; PENERASE
+ * background colour. Exact for PENPAINT lines, arcs, labels and FILLED
+ * shapes (polygons); PENERASE
  * draws in the background colour (UCBLogo's own meaning), PENREVERSE as
  * paint (SVG has no XOR). FILL is pixel-based, so a drawing with fills is
  * saved as PNG only (the console checks before calling).
@@ -66,6 +67,13 @@ export function toSVG(list: DisplayList, o: SvgOptions): string {
         const large = Math.abs(e.a) > 180 ? 1 : 0;
         const sweep = e.a > 0 ? 1 : 0; // clockwise, with y down
         out.push(`<path d="M${at(e.h)}A${f(e.rx)} ${f(e.ry)} 0 ${large} ${sweep} ${at(e.h + e.a)}" ${stroke(style)}/>`);
+      }
+      else if (e.t === "poly") {
+        // FILLED goes behind everything drawn so far (the canvas uses
+        // destination-over): just after the background, before earlier shapes.
+        let points = "";
+        for (let i = 0; i < e.pts.length; i += 2) points += `${i > 0 ? " " : ""}${f(e.pts[i]!)},${f(-e.pts[i + 1]!)}`;
+        out.splice(2, 0, `<polygon points="${points}" fill="${escape(e.color)}" fill-rule="evenodd"/>`);
       }
       // "fill": not representable; the console saves those drawings as PNG.
     },

@@ -10,10 +10,16 @@ pipelines:
           # uses `magick` if present, else IM6's `convert`/`identify`).
           # nodejs, npm: only for `make typecheck` and `make test` (the site
           # build itself doesn't need them).
-          - apt-get -qq update && apt-get -qq -y install build-essential curl inkscape imagemagick git nodejs npm
+          # ucblogo, xvfb, xauth: `make conformance`, report-only below (UCBLogo
+          # is graphical, so it runs under a virtual X display).
+          - apt-get -qq update && apt-get -qq -y install build-essential curl inkscape imagemagick git nodejs npm ucblogo xvfb xauth
           - make hugo-env
           - make typecheck
           - make test
+          # Performance budget: fails only on super-linear growth or a 10x slowdown.
+          - make bench-budget
+          # Differences from real UCBLogo: reported, never failing the build (yet).
+          - 'make conformance UCBLOGO="xvfb-run -a ucblogo" || echo "conformance: differences from UCBLogo, report-only (see above)"'
           # Check the outlined (font-free) SVG sources still rasterize, and
           # print template/path diagnostics. -B forces the rebuild, since
           # the committed PNGs look up to date after a fresh checkout.

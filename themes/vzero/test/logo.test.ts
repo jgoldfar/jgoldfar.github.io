@@ -8,8 +8,8 @@
  */
 import { EventQueue, type DrawEvent } from "../assets/ts/logo/events.ts";
 import { Interpreter, type StepResult } from "../assets/ts/logo/interpreter.ts";
-import { readdirSync, readFileSync } from "node:fs";
-import { SUMMARY, SUMMARY_TOPICS, type Docs } from "../assets/ts/logo/help.ts";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { parseExamples, SUMMARY, SUMMARY_TOPICS, type Docs } from "../assets/ts/logo/help.ts";
 import { PRIMS, type Prim } from "../assets/ts/logo/primitives.ts";
 import { isLogoHash, MAX_SHARE, sharedProgram, shareHash } from "../assets/ts/logo/prefs.ts";
 import { incomplete, literalAt, read, splitProgram } from "../assets/ts/logo/reader.ts";
@@ -67,6 +67,22 @@ function printed(events: readonly DrawEvent[]): string[] {
 
 function transcript(src: string, setup?: (vm: Interpreter) => void): string[] {
   return printed(run(src, setup));
+}
+
+type Case = readonly [name: string, src: string, expected: readonly string[]];
+
+/**
+ * Every transcript case, for `make conformance` (test/conformance.ts),
+ * which runs them under real UCBLogo: written to $LOGO_CORPUS if set.
+ */
+const corpus: { group: string; name: string; src: string; expected: readonly string[] }[] = [];
+
+/** Checks each case's transcript, and records it in the corpus. */
+function suite(group: string, list: readonly Case[], label = (n: string): string => n): void {
+  for (const [name, src, expected] of list) {
+    corpus.push({ group, name, src, expected });
+    check(label(name), transcript(src), expected);
+  }
 }
 
 /** A program given to load(), as the Examples menu does. */
@@ -310,7 +326,7 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   ["scrunch must be positive", "setscrunch 0 1", ["! setscrunch doesn't like 0 as input"]],
 ];
 
-for (const [name, src, expected] of cases) check(name, transcript(src), expected);
+suite("cases", cases);
 
 // Drawing events
 check("square draws four lines", linesDrawn("repeat 4 [fd 100 rt 90]"), 4);
@@ -383,6 +399,11 @@ check(
   '<text x="10" y="-20" font-family="mono" font-size="10" fill="#21616e">a&lt;b</text>',
 );
 check("display list counts lines and arcs", recorded("fd 10 arc 90 10 label 1").drawn, 2);
+check(
+  "display list summary, for the canvas's description",
+  recorded('label "hi fill filled 2 [fd 10 rt 90 fd 10] label [a b]').summary(),
+  { labels: ["hi", "a b"], fills: 2 },
+);
 check("display list knows about fills", recorded("fill").has((e) => e.t === "fill"), true);
 check("clearscreen forgets the fills", recorded("fill cs").has((e) => e.t === "fill"), false);
 check("svg after clearscreen keeps the pen", svgOf("setpc 4 fd 10 cs fd 5")[2]?.includes('d="M0 0L0 -5" fill="none" stroke="#ff0000"'), true);
@@ -579,7 +600,7 @@ const phase2: readonly (readonly [string, string, readonly string[]])[] = [
   ["procedure predicates", 'print procedurep "fd\nprint primitivep "fd\nprint definedp "fd', ["true", "true", "false"]],
 ];
 
-for (const [name, src, expected] of phase2) check(name, transcript(src), expected);
+suite("phase2", phase2);
 
 // Hardening (ROADMAP.md, Phase 2) -------------------------------------------
 
@@ -635,7 +656,7 @@ const hardening: readonly (readonly [string, string, readonly string[]])[] = [
   ["cond keeps bars", 'cond [[["true] print "|(b)|]]', ["(b)"]],
 ];
 
-for (const [name, src, expected] of hardening) check(name, transcript(src), expected);
+suite("hardening", hardening);
 
 // Shallow binding (ROADMAP.md, Phase 4) ----------------------------------------
 
@@ -665,7 +686,7 @@ const binding: readonly (readonly [string, string, readonly string[]])[] = [
   ],
 ];
 
-for (const [name, src, expected] of binding) check(name, transcript(src), expected);
+suite("binding", binding);
 
 /** The trail's length (internal), to show loops through tail calls stay bounded. */
 const trail = (vm: Interpreter): number => (vm as unknown as { trailNames: unknown[] }).trailNames.length;
@@ -699,7 +720,7 @@ check(
 check("a tail-recursive loop with a local stays bounded", maxTrail('to loop :n\nlocal "t\nmake "t :n\nloop :n + 1\nend', "loop 1") <= 2, true);
 
 // Adapted from jslogo (Apache-2.0; notice and changes in jslogo-cases.ts).
-for (const [name, src, expected] of jslogoCases) check(`jslogo: ${name}`, transcript(src), expected);
+suite("jslogoCases", jslogoCases, (n) => `jslogo: ${n}`);
 
 // Lists share their items (types.ts, LogoList): BUTFIRST and FPUT are O(1).
 {
@@ -734,7 +755,7 @@ const lists: readonly (readonly [string, string, readonly string[]])[] = [
   ],
   ["case after a bar word", 'print case "|a b| [[[|a b|] "|x y|]]', ["x y"]],
 ];
-for (const [name, src, expected] of lists) check(`lists: ${name}`, transcript(src), expected);
+suite("lists", lists, (n) => `lists: ${n}`);
 
 // Phase 5: templates over data, and primitives the jslogo corpus uses.
 const phase5: readonly (readonly [string, string, readonly string[]])[] = [
@@ -793,7 +814,7 @@ const phase5: readonly (readonly [string, string, readonly string[]])[] = [
   ["backquote ,@ needs a list", "show `[,@[3]]", ["! ` doesn't like 3 as input"]],
   ["backquote needs a value", "show `[,[print 1]]", ["1", "! print didn't output to `"]],
 ];
-for (const [name, src, expected] of phase5) check(`phase 5: ${name}`, transcript(src), expected);
+suite("phase5", phase5, (n) => `phase 5: ${n}`);
 
 const workspace: readonly (readonly [string, string, readonly string[]])[] = [
   ["po", "to sq :x\noutput :x * :x\nend\npo \"sq", ["~ sq defined", "to sq :x", "output :x * :x", "end"]],
@@ -820,7 +841,7 @@ const workspace: readonly (readonly [string, string, readonly string[]])[] = [
     ["4", "Rex", "[legs 4 Name Rex]", "[Name Rex]", "[]"],
   ],
 ];
-for (const [name, src, expected] of workspace) check(`workspace: ${name}`, transcript(src), expected);
+suite("workspace", workspace, (n) => `workspace: ${n}`);
 
 // Share links: #logo=<program> loads procedures and runs nothing (console.ts).
 {
@@ -906,7 +927,7 @@ const docs = JSON.parse(readFileSync(new URL("assets/logo/help.json", themeDir),
   const primaries = new Map<Prim, string>();
   for (const [name, prim] of PRIMS) if (!primaries.has(prim)) primaries.set(prim, name);
   const described = docs.topics.flatMap((t) => Object.keys(t.commands));
-  const extra = ["to", "end"]; // described, though not primitives here
+  const extra = ["to", "end", ".macro"]; // described, though not primitives here
   check("help: every primitive described", [...primaries.values()].filter((n) => !described.includes(n)), []);
   check(
     "help: entries name primitives' primary names",
@@ -967,6 +988,184 @@ check("help without descriptions", transcript('help "fd'), [
     check(`example ${file} fits`, extent <= 145, true);
   }
 }
+
+// Graphics: our own cases for what jslogo's Graphics test covers by pixels
+// (motion, modes, pen, palette, scrunch, arcs, labels, fills); checked here
+// through positions and events, written from the UCBLogo manual.
+const graphics: readonly Case[] = [
+  ["setx keeps y", "sety 20 setx 30\nshow pos", ["[30 20]"]],
+  ["back keeps the heading", "rt 90 bk 50\nshow pos\nprint heading", ["[-50 0]", "90"]],
+  ["towards behind", "print towards [-10 0]", ["270"]],
+  ["home faces up", "rt 90 fd 10 home\nprint heading", ["0"]],
+  ["hide and show", "ht\nprint shownp\nst\nprint shownp", ["false", "true"]],
+  ["on the edge is on the screen", "fence\nfd 150\nshow pos", ["[0 150]"]],
+  ["a corner is on the screen", "setxy 150 150\nshow pos", ["[150 150]"]],
+  ["wrap at the left edge", "setxy -160 0\nshow pos", ["[140 0]"]],
+  ["wrap at the bottom", "bk 170\nshow pos", ["[0 130]"]],
+  ["a palette colour by number", "setpalette 9 [1 2 3] setpc 9\nprint pc\nshow palette 9", ["9", "[1 2 3]"]],
+  ["filled leaves the pen colour", "setpc 2 filled 4 [fd 10]\nprint pc", ["2"]],
+  ["filled is a command", "print filled 4 [fd 10]", ["! filled didn't output to print"]],
+];
+suite("graphics", graphics, (n) => `graphics: ${n}`);
+check("scrunched arc is an ellipse", only("arc", "setscrunch 2 1 arc 90 10"), [{ t: "arc", x: 0, y: 0, rx: 20, ry: 10, h: 0, a: 90 }]);
+check("scrunched label", only("label", 'setscrunch 2 1 pu setxy 10 10 label "a'), [{ t: "label", x: 20, y: 10, text: "a" }]);
+check("scrunched fill", only("fill", "setscrunch 2 1 pu setxy 10 10 fill"), [{ t: "fill", x: 20, y: 10 }]);
+check("filled: the polygon visited", only("poly", "filled 4 [repeat 4 [fd 10 rt 90]]"), [
+  { t: "poly", color: "#ff0000", pts: [0, 0, 0, 10, 10, 10, 10, 0, 0, 0] },
+]);
+check("filled: an error fills nothing, and the next starts afresh", only("poly", 'filled 4 [fd 10 fd "x]\nfilled 2 [fd 10 rt 90 fd 10]'), [
+  { t: "poly", color: "#00ff00", pts: [0, 10, 0, 20, 10, 20] },
+]);
+check(
+  "svg: filled goes behind earlier lines",
+  svgOf("fd 10 filled 4 [rt 90 fd 10 rt 90 fd 10]")[2],
+  '<polygon points="0,-10 10,-10 10,0" fill="#ff0000" fill-rule="evenodd"/>',
+);
+check("svg: filled is exact, so it isn't refused", recorded("filled 4 [fd 10 rt 90 fd 10]").has((e) => e.t === "fill"), false);
+
+// Macros (Phase 5).
+const macros: readonly Case[] = [
+  [
+    ".macro runs its output in place",
+    '.macro unless :c :cmds\noutput (list "if quoted not :c :cmds)\nend\nunless 2 > 3 [print "ok]',
+    ["~ unless defined", "ok"],
+  ],
+  [".defmacro", '.defmacro "twice [[c] [output se :c :c]]\ntwice [type "a]', ["aa"]],
+  ["a macro's value is the call's", '.defmacro "three [[] [output [3]]]\nprint three + 1', ["4"]],
+  [
+    "a macro's STOP stops the caller",
+    '.defmacro "bail [[] [output [stop]]]\ndefine "f [[] [print 1 bail print 2]]\nf\nprint 3',
+    ["1", "3"],
+  ],
+  [
+    "a macro's OUTPUT outputs from the caller",
+    '.defmacro "give [[x] [output list "output :x]]\ndefine "f [[] [give 7 print "no]]\nprint f',
+    ["7"],
+  ],
+  ["a macro must output a list", '.defmacro "bad [[] [output 5]]\nbad', ["! Macro returned 5 instead of a list"]],
+  ["macrop", '.defmacro "m [[] [output []]]\nprint macrop "m\nprint macrop "fd', ["true", "false"]],
+  ["po shows .macro", ".macro m\noutput []\nend\npo \"m", ["~ m defined", ".macro m", "output []", "end"]],
+  [".macro inside a line", 'print 1 .macro "m', ["! .macro can only be used at the top level"]],
+  // UCBLogo's MAP takes words and lists only (it's built on FIRSTS and BUTFIRSTS).
+  ["map refuses an array", "show map [? * 2] {1 2}", ["! map doesn't like {1 2} as input"]],
+];
+suite("macros", macros, (n) => `macros: ${n}`);
+check("share links define macros", splitProgram(".macro m\noutput []\nend\nm").definitions.length, 3);
+
+// HELP examples (assets/logo/help-examples.txt): one per command, each runs.
+{
+  const text = readFileSync(new URL("assets/logo/help-examples.txt", themeDir), "utf8");
+  const examples = parseExamples(text);
+  const described = docs.topics.flatMap((t) => Object.keys(t.commands));
+  check("examples: every command has one", described.filter((n) => !examples.has(n)), []);
+  check("examples: each is for a command", [...examples.keys()].filter((n) => !described.includes(n)), []);
+  check("examples: continued lines join", examples.get("to")?.split("\n").length, 4);
+  check("help on a command asks for its example", only("example", 'help "fd'), []); // no descriptions loaded
+  {
+    const { events, vm } = session();
+    vm.docs = docs;
+    vm.submitLine('help "fd');
+    finish(vm);
+    check("help on a command asks for its example (with descriptions)", events.drain().filter((e) => e.t === "example"), [
+      { t: "example", name: "forward" },
+    ]);
+  }
+  const endless = new Set(["forever"]);
+  for (const [name, example] of examples) {
+    const { events, vm } = session();
+    vm.docs = docs;
+    const errors: string[] = [];
+    const collect = (): void => {
+      for (const e of events.drain()) if (e.t === "print" && e.kind === "error") errors.push(e.text);
+    };
+    for (const line of example.split("\n")) {
+      vm.submitLine(line);
+      const until = performance.now() + 500;
+      let r: StepResult;
+      do {
+        r = vm.step(performance.now() + 20);
+        collect();
+      } while (r !== "idle" && performance.now() < until);
+      if (r !== "idle") {
+        check(`example for ${name} finishes`, endless.has(name), true);
+        vm.halt();
+      }
+    }
+    collect();
+    check(`example for ${name} runs`, errors, []);
+  }
+}
+
+// Fuzzing the reader, parser and interpreter: random token soup must give
+// Logo errors, never an internal error or an exception out of the engine.
+// Seeded, so a failure repeats; bounded, so it stays fast.
+{
+  let seed = 20261221;
+  const rand = (n: number): number => {
+    // mulberry32
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = seed;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return (((t ^ (t >>> 14)) >>> 0) / 4294967296) * n;
+  };
+  const tokens = [
+    "fd", "rt", "print", "show", "type", "[", "]", "[", "]", "(", ")", "{", "}", "{1 2}@0", "1", "-2", "3.5", "1e400", '"a',
+    '"', ":x", ":", "+", "-", "*", "/", "=", "<", ">", "repeat", "if", "ifelse", "make", '"x', "sum", "list", "first", "bf",
+    "item", "fput", "word", "se", "run", "runresult", "output", "stop", "catch", '"error', "throw", "error", "to", "end",
+    ".macro", ".defmacro", "define", "apply", "map", "filter", "foreach", "?", "?1", "#", "?rest", "`", ",", ",@", "|a b|",
+    "\\", "~", ";", "for", "while", "case", "cond", "else", "local", "thing", "filled", "fill", "label", "arc", "setpc",
+    "setscreensize", "setscrunch", "wrap", "fence", "window", "array", "setitem", "iseq", "form", "parse", "runparse",
+    "readword", "po", "erall", "bury", "help", "wait", "f", "g", "true", "false",
+  ];
+  let crashes = 0;
+  let internal = 0;
+  const firstFailure: string[] = [];
+  for (let s = 0; s < 40; s++) {
+    const { events, vm } = session(200);
+    vm.submitLine('define "f [[x] [output :x]] define "g [[] [g]]');
+    for (let i = 0; i < 60; i++) {
+      const line = Array.from({ length: 1 + Math.floor(rand(10)) }, () => tokens[Math.floor(rand(tokens.length))]!).join(" ");
+      try {
+        vm.submitLine(line);
+        const until = performance.now() + 10;
+        let r: StepResult;
+        do {
+          r = vm.step(performance.now() + 5);
+          for (const e of events.drain()) {
+            if (e.t === "print" && e.text.includes("internal error")) {
+              internal++;
+              if (firstFailure.length === 0) firstFailure.push(line);
+            }
+          }
+        } while (r !== "idle" && performance.now() < until);
+        vm.halt();
+        events.drain();
+      } catch (e) {
+        crashes++;
+        if (firstFailure.length === 0) firstFailure.push(`${line} -> ${String(e)}`);
+        vm.halt();
+      }
+    }
+  }
+  check("fuzz: no exceptions escape the engine", crashes, 0);
+  check("fuzz: no internal errors", internal, 0);
+  check("fuzz: first failing line", firstFailure, []);
+  // Reading what SHOW prints gives the list back.
+  const word = (): string => ["a", "b", "xyz", "12", "-3", "1.5", "q?", "#"][Math.floor(rand(8))]!;
+  const list = (depth: number): unknown[] =>
+    Array.from({ length: Math.floor(rand(4)) }, () => (depth > 0 && rand(1) < 0.3 ? list(depth - 1) : word()));
+  let mismatches = 0;
+  for (let i = 0; i < 300; i++) {
+    const l = list(3);
+    // JSON without quotes and commas is how SHOW prints a list of these words.
+    const shown = JSON.stringify(l).replace(/"/g, "").replace(/,/g, " ");
+    if (JSON.stringify(read(shown)) !== JSON.stringify([l])) mismatches++;
+  }
+  check("fuzz: read gives back what show prints", mismatches, 0);
+}
+
+if (process.env.LOGO_CORPUS) writeFileSync(process.env.LOGO_CORPUS, JSON.stringify(corpus));
 
 console.log(`logo: ${passed} passed, ${failed} failed`);
 process.exitCode = failed > 0 ? 1 : 0;

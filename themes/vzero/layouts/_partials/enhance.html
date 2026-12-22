@@ -34,10 +34,18 @@
   {{- end }}
 {{- end }}
 
+{{- /* An example per command, fetched by the console on the first HELP on a command (not when it opens). */ -}}
+{{- $more := dict }}
+{{- with resources.Get "logo/help-examples.txt" }}
+  {{- with . | fingerprint }}
+    {{- $more = dict "url" .RelPermalink "sri" .Data.Integrity }}
+  {{- end }}
+{{- end }}
+
 {{- $logo := dict }}
 {{- with resources.Get "ts/logo/console.ts" }}
-  {{- $opts := dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "minify" (not $dev) "params" (dict "library" $library) }}
-  {{- if $dev }}{{ $opts = dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "sourceMap" "inline" "params" (dict "library" $library) }}{{ end }}
+  {{- $opts := dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "minify" (not $dev) "params" (dict "library" $library "more" $more) }}
+  {{- if $dev }}{{ $opts = dict "targetPath" "js/logo.js" "format" "esm" "target" "es2022" "sourceMap" "inline" "params" (dict "library" $library "more" $more) }}{{ end }}
   {{- $js := . | js.Build $opts | fingerprint }}
   {{- with resources.Get "css/logo.css" }}
     {{- $css := . | minify | fingerprint }}

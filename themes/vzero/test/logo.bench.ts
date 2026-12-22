@@ -203,7 +203,28 @@ function time(session: Session, src: string): number[] {
   return times;
 }
 
-const filters = process.argv.slice(2).filter((a) => a !== "");
+/**
+ * `--budget` (`make bench-budget`, run by both CIs): fail on a regression
+ * no timing noise can cause. Each n/2n pair's ratio must stay under
+ * MAX_RATIO (about 2 is linear, 4 quadratic), checked only where the 2n run
+ * takes at least RATIO_MIN_MS (smaller times are too noisy to divide); and
+ * every run's fastest time must stay under 10x its baseline (ROADMAP.md,
+ * Phase 4, after the list and scope work), with a 20 ms floor.
+ */
+const MAX_RATIO = 3;
+/** word-build measured 2.7 at baseline: V8's rope strings, not a quadratic path. */
+const RATIO_OVERRIDE: Readonly<Record<string, number>> = { "word-build": 3.5 };
+const RATIO_MIN_MS = 1;
+const BASELINE_MS: Readonly<Record<string, number>> = {
+  fib: 10.1, ackermann: 26, "tail-loop": 40.9, "repeat-sum": 16.7, "for-sum": 23.3, sieve: 17.9,
+  "list-length": 1.9, "list-build": 5.1, "deep-global": 1.9, tree: 7.6, "case-loop": 16.1,
+  templates: 16.4, "word-build": 3.9, remdup: 0.18,
+};
+const ceiling = (name: string): number => Math.max(20, 10 * (BASELINE_MS[name] ?? Infinity));
+const budget = process.argv.includes("--budget");
+const overBudget: string[] = [];
+
+const filters = process.argv.slice(2).filter((a) => a !== "" && a !== "--budget");
 const chosen = BENCHES.filter((b) => filters.length === 0 || filters.some((f) => b.name.includes(f)));
 const ms = (x: number): string => x.toFixed(x < 10 ? 2 : 1);
 const row = (cells: readonly string[]): string =>
@@ -223,6 +244,13 @@ for (const b of chosen) {
       const fastest = Math.min(...times);
       const ratio = previous > 0 ? (fastest / previous).toFixed(1) : "";
       console.log(row([b.name, String(n), ms(median(times)), ms(fastest), String(times.length), ratio, previous > 0 ? "" : b.stresses]));
+      if (budget) {
+        if (fastest > ceiling(b.name)) overBudget.push(`${b.name} ${n}: ${ms(fastest)} ms, over ${ms(ceiling(b.name))}`);
+        const limit = RATIO_OVERRIDE[b.name] ?? MAX_RATIO;
+        if (previous > 0 && fastest >= RATIO_MIN_MS && fastest / previous >= limit) {
+          overBudget.push(`${b.name} ${n}: grew ${(fastest / previous).toFixed(1)}x for 2n, limit ${limit}`);
+        }
+      }
       previous = fastest;
     }
   } catch (e) {
@@ -231,4 +259,6 @@ for (const b of chosen) {
   }
 }
 if (chosen.length === 0) console.log(`No benchmark matches ${filters.join(" ")}`);
-process.exitCode = failed || chosen.length === 0 ? 1 : 0;
+for (const o of overBudget) console.log(`OVER BUDGET ${o}`);
+if (budget) console.log(overBudget.length === 0 ? "bench budget: ok" : `bench budget: ${overBudget.length} over`);
+process.exitCode = failed || chosen.length === 0 || overBudget.length > 0 ? 1 : 0;

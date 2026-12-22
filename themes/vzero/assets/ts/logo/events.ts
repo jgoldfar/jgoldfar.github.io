@@ -36,6 +36,8 @@ export type DrawEvent =
   | { readonly t: "screen"; readonly w: number; readonly h: number }
   /** FILL: the region around (x, y), bounded by anything drawn, in the pen colour. */
   | { readonly t: "fill"; readonly x: number; readonly y: number }
+  /** FILLED: a polygon (x, y pairs) filled behind what's already drawn, even-odd. */
+  | { readonly t: "poly"; readonly color: string; readonly pts: readonly number[] }
   /** LABEL: text with its lower left at (x, y). */
   | { readonly t: "label"; readonly x: number; readonly y: number; readonly text: string }
   /** CLEARSCREEN: erase the drawing, turtle home. */
@@ -44,6 +46,8 @@ export type DrawEvent =
   | { readonly t: "clean" }
   | { readonly t: "show"; readonly v: boolean }
   | { readonly t: "print"; readonly text: string; readonly kind: PrintKind }
+  /** HELP on a command: the console shows its example here (help-examples.txt). */
+  | { readonly t: "example"; readonly name: string }
   | { readonly t: "wait"; readonly ms: number };
 
 /** FIFO with an amortised O(1) shift. */

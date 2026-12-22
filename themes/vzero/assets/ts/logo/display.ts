@@ -13,7 +13,7 @@
 import type { DrawEvent, PenEvent } from "./events.ts";
 import { DEFAULT_PEN } from "./turtle.ts";
 
-export type Shape = Extract<DrawEvent, { t: "arc" | "label" | "fill" }>;
+export type Shape = Extract<DrawEvent, { t: "arc" | "label" | "fill" | "poly" }>;
 export type Mark = { readonly at: number; readonly e: PenEvent | Shape };
 
 /** What a replay draws with: runs of segments in one style, and shapes. */
@@ -49,6 +49,7 @@ export class DisplayList {
       case "arc":
       case "label":
       case "fill":
+      case "poly":
         if (e.t === "arc") this.drawn++;
         this.mark(e);
         break;
@@ -72,6 +73,17 @@ export class DisplayList {
   /** True if the pen at the last clear, or anything recorded since, passes the test (e.g. a fill, which SVG can't show). */
   has(test: (e: PenEvent | Shape) => boolean): boolean {
     return test(this.baseStyle) || this.marks.some((m) => test(m.e));
+  }
+
+  /** For the canvas's text description: label texts, and how many fills and FILLED shapes. */
+  summary(): { readonly labels: readonly string[]; readonly fills: number } {
+    const labels: string[] = [];
+    let fills = 0;
+    for (const m of this.marks) {
+      if (m.e.t === "label") labels.push(m.e.text);
+      else if (m.e.t === "fill" || m.e.t === "poly") fills++;
+    }
+    return { labels, fills };
   }
 
   replay(p: Painter): void {

@@ -338,7 +338,7 @@ class Parser {
 
   private procedure(name: string, parens: boolean): void {
     const key = name.toLowerCase();
-    if (key === "to") throw new LogoError("to can only be used at the top level", E.TO_IN_PROC);
+    if (key === "to" || key === ".macro") throw new LogoError(`${key} can only be used at the top level`, E.TO_IN_PROC);
     const slot = SLOT.exec(key);
     if (slot) {
       // ?2 is short for (? 2): input 2 of an explicit-slot template.

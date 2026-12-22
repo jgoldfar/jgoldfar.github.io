@@ -16,7 +16,7 @@
  */
 import * as params from "@params";
 import { EventQueue, type PrintKind } from "./events.ts";
-import type { Docs } from "./help.ts";
+import { parseExamples, type Docs } from "./help.ts";
 import { Interpreter } from "./interpreter.ts";
 import { hotkeyEnabled, isLogoHash, setHotkeyEnabled, sharedProgram, shareHash } from "./prefs.ts";
 import { incomplete, lineHead, splitProgram } from "./reader.ts";
@@ -70,7 +70,10 @@ class LogoConsole {
   private readonly reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   private readonly history: string[] = [];
   private historyIndex = 0;
-  private lines: [string, PrintKind][] = [];
+  /** Transcript lines waiting to be shown: text, or an element (an example's placeholder). */
+  private lines: ([string, PrintKind] | HTMLElement)[] = [];
+  /** help-examples.txt, fetched the first time HELP shows an example. */
+  private examples: Promise<Map<string, string>> | null = null;
   private raf = 0;
   private greeted = false;
   private libraryRequested = false;
@@ -170,6 +173,7 @@ class LogoConsole {
 
     this.sheet = new Sheet(this.paper, sprite, this.queue, {
       onPrint: (text, kind) => this.lines.push([text, kind]),
+      onExample: (name) => this.helpExample(name),
       instant: () => this.reducedMotion.matches,
     });
     this.idle();
@@ -334,7 +338,7 @@ class LogoConsole {
     if (this.interp.running) return;
     this.input.value = "";
     // A whole command typed at the top level is what Share offers to run.
-    if (this.interp.prompt === "?" && text.trim() !== "" && !incomplete(text) && lineHead(text)?.head !== "to") {
+    if (this.interp.prompt === "?" && text.trim() !== "" && !incomplete(text) && !["to", ".macro"].includes(lineHead(text)?.head ?? "")) {
       this.lastCommands = text;
     }
     this.append(`${this.interp.prompt} ${text}`, "echo");
@@ -380,6 +384,51 @@ class LogoConsole {
         console.warn(e);
         this.interp.docs = "unavailable";
       });
+  }
+
+  /**
+   * HELP on a command: a placeholder in the transcript, in order with the
+   * lines around it, filled with the command's example once
+   * help-examples.txt has loaded (fetched, with SRI, the first time it's
+   * needed). A one-line example gets a Try button that puts it at the
+   * prompt. If there's no example, or the file can't be had, the
+   * placeholder goes.
+   */
+  private helpExample(name: string): void {
+    const src = params.more;
+    if (!src?.url || !src.sri) return;
+    const line = el("div", "logo-console__line logo-console__line--info");
+    this.lines.push(line);
+    this.examples ??= fetch(src.url, { integrity: src.sri })
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`Logo examples: ${r.status}`))))
+      .then(parseExamples);
+    this.examples.then(
+      (all) => {
+        const example = all.get(name);
+        if (example === undefined) {
+          line.remove();
+          return;
+        }
+        if (example.includes("\n")) {
+          line.append("Example:");
+          for (const l of example.split("\n")) line.append(el("div", "logo-console__example-code", l));
+        } else {
+          const tryIt = el("button", "logo-console__try", example);
+          tryIt.type = "button";
+          tryIt.title = "Put this at the prompt";
+          tryIt.addEventListener("click", () => {
+            this.input.value = example;
+            this.input.focus();
+          });
+          line.append("Example: ", tryIt);
+        }
+      },
+      (e: unknown) => {
+        console.warn(e);
+        this.examples = null; // try again next time
+        line.remove();
+      },
+    );
   }
 
   private showExamples(examples: readonly Example[]): void {
@@ -464,8 +513,8 @@ class LogoConsole {
     const lines = this.lines.length > MAX_TRANSCRIPT ? this.lines.slice(-MAX_TRANSCRIPT) : this.lines;
     this.lines = [];
     const frag = document.createDocumentFragment();
-    for (const [text, kind] of lines) {
-      frag.append(el("div", `logo-console__line logo-console__line--${kind}`, text));
+    for (const l of lines) {
+      frag.append(l instanceof HTMLElement ? l : el("div", `logo-console__line logo-console__line--${l[1]}`, l[0]));
     }
     this.transcript.append(frag);
     for (let extra = this.transcript.childElementCount - MAX_TRANSCRIPT; extra > 0; extra--) {

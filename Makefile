@@ -322,12 +322,30 @@ test: test-build ## Run the theme's TypeScript tests (needs Node.js and npm)
 	node $(TEST_OUT)/test/logo.test.js
 .PHONY: test
 
-# Logo interpreter benchmarks (ROADMAP.md, Phase 4). Not run in CI: timings
-# on shared runners are too noisy to gate on. BENCH=fib runs only the
+# Logo interpreter benchmarks (ROADMAP.md, Phase 4). BENCH=fib runs only the
 # benchmarks whose names contain "fib".
 bench: test-build ## Time the Logo interpreter (BENCH=name to pick some)
 	node $(TEST_OUT)/test/logo.bench.js $(BENCH)
 .PHONY: bench
+
+# The performance budget both CIs run (Phase 6). Exact timings on shared
+# runners are too noisy to gate on, so it fails only on what noise can't
+# cause: a benchmark growing faster than linearly (n to 2n), or running
+# over 10x its baseline (test/logo.bench.ts).
+bench-budget: test-build ## Check the Logo interpreter's performance budget (growth and a loose ceiling)
+	node $(TEST_OUT)/test/logo.bench.js --budget
+.PHONY: bench-budget
+
+# Differential testing against real UCBLogo (Phase 6): every transcript case
+# from the tests, run under UCBLogo and compared, then a few benchmarks
+# timed under both. Needs ucblogo (Debian: apt-get install ucblogo; under
+# CI also xvfb, for UCBLOGO="xvfb-run -a ucblogo"). Bitbucket runs it
+# report-only; it exits 1 if anything differs.
+UCBLOGO?=ucblogo
+conformance: test-build ## Compare the Logo interpreter with real UCBLogo (needs ucblogo)
+	LOGO_CORPUS=$(TEST_OUT)/corpus.json node $(TEST_OUT)/test/logo.test.js > /dev/null
+	UCBLOGO="$(UCBLOGO)" node $(TEST_OUT)/test/conformance.js $(TEST_OUT)/corpus.json
+.PHONY: conformance
 
 # The same under V8's sampling profiler: one .cpuprofile per run in
 # BENCH_PROF (open it in Chrome DevTools' Performance panel, or summarise it

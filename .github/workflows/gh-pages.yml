@@ -64,6 +64,10 @@ jobs:
       - name: Test
         run: |
           make test
+
+      - name: Performance budget
+        run: |
+          make bench-budget
   build:
     name: Build pages for deployment
     needs: [verify, typecheck]

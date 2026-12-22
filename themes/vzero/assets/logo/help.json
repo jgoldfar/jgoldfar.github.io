@@ -54,6 +54,7 @@
         "setpalette": ["number [red green blue]", "Changes a palette colour, 8 or above, for lines drawn from now on."],
         "palette": ["number", "Outputs a palette colour as [red green blue]."],
         "fill": ["", "Floods the area around the turtle, out to the lines around it, with the pen colour."],
+        "filled": ["colour [instructions]", "Runs the instructions, then fills the shape the turtle went round with the colour, behind its lines (and saves exactly as SVG)."],
         "label": ["text", "Writes a word or list on the drawing, starting at the turtle, even with the pen up."],
         "arc": ["degrees radius", "Draws part of a circle around the turtle, clockwise from where it faces; the turtle stays put."]
       }
@@ -231,6 +232,8 @@
         "to": [":input ...", "Starts defining a procedure: type its lines, then end. [:b 5] is an optional input, [:rest] collects the rest."],
         "end": ["", "Finishes the procedure being defined."],
         "define": ["\"name [[inputs] [line] ...]", "Defines a procedure from a list, in the form text outputs."],
+        ".defmacro": ["\"name [[inputs] [line] ...]", "Defines a macro from a list, as define does a procedure."],
+        ".macro": [":input ...", "Starts defining a macro, like to: its output, a list of instructions, runs in its place, so it can make new control structures."],
         "text": ["\"name", "Outputs a procedure's definition as a list, in the form define takes."],
         "erase": ["\"name", "Forgets a procedure you defined (or a list of them); erase [[procs] [vars] [plists]] forgets any of the three."],
         "ern": ["\"name", "Forgets a variable (or a list of them)."],
@@ -250,7 +253,8 @@
         "unbury": ["\"name", "Undoes bury."],
         "procedurep": ["\"name", "Outputs true if there's a procedure (built in or yours) with that name."],
         "primitivep": ["\"name", "Outputs true if the name is built into Logo."],
-        "definedp": ["\"name", "Outputs true if you defined a procedure with that name."]
+        "definedp": ["\"name", "Outputs true if you defined a procedure with that name."],
+        "macrop": ["\"name", "Outputs true if the name is a macro you defined."]
       }
     },
     {

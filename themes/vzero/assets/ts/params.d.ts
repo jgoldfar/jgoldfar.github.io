@@ -20,4 +20,11 @@ declare module "@params" {
         readonly sri?: string;
       }
     | undefined;
+  /** Console bundle: an example per command (assets/logo/help-examples.txt), fetched on the first HELP on a command. */
+  export const more:
+    | {
+        readonly url?: string;
+        readonly sri?: string;
+      }
+    | undefined;
 }

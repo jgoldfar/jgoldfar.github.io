@@ -60,6 +60,8 @@ export const MAX_SCREEN = 100_000;
  * instruction outruns a time slice.
  */
 export const MAX_WRAPS = 1000;
+/** Points FILLED remembers; later moves still draw, but don't shape the fill. */
+export const MAX_FILLED_POINTS = 100_000;
 
 /** v wrapped into [-e, e]. */
 function wrapped(v: number, e: number): number {
@@ -145,13 +147,42 @@ export class Turtle {
   private line(x0: number, y0: number, x1: number, y1: number): void {
     const [sx, sy] = this.scrunch;
     this.out.push({ t: "move", pen: this.penDown, x0: x0 * sx, y0: y0 * sy, x1: x1 * sx, y1: y1 * sy });
+    this.visit(x1 * sx, y1 * sy);
   }
 
   /** Puts the turtle somewhere else at once, without drawing (an edge crossing). */
   private jump(x: number, y: number): void {
     this.x = x;
     this.y = y;
-    this.out.push({ t: "jump", x: x * this.scrunch[0], y: y * this.scrunch[1] });
+    const sx = x * this.scrunch[0];
+    const sy = y * this.scrunch[1];
+    this.out.push({ t: "jump", x: sx, y: sy });
+    this.visit(sx, sy);
+  }
+
+  // FILLED: the points the turtle visits while its instructions run ---------
+
+  private filledPath: number[] | null = null;
+
+  beginFilled(): void {
+    this.filledPath = [this.x * this.scrunch[0], this.y * this.scrunch[1]];
+  }
+
+  /** Ends FILLED: the polygon through every point visited, filled with `c` behind what's drawn. */
+  endFilled(c: Color): void {
+    const pts = this.filledPath;
+    this.filledPath = null;
+    if (pts !== null && pts.length >= 6) this.out.push({ t: "poly", color: hex(this.rgb(c)), pts });
+  }
+
+  /** An error or Stop inside FILLED: nothing is filled. */
+  cancelFilled(): void {
+    this.filledPath = null;
+  }
+
+  private visit(x: number, y: number): void {
+    const p = this.filledPath;
+    if (p !== null && p.length < MAX_FILLED_POINTS * 2) p.push(x, y);
   }
 
   /** Brings a turtle that's off the screen (after WINDOW or a smaller screen) back onto it. */

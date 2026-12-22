@@ -69,6 +69,8 @@ export interface Procedure {
   readonly arity: Arity;
   /** Per optional input, the line that gives it its default: [make "name expr...]. */
   readonly defaults: readonly LogoList[];
+  /** .MACRO: its output is a list of instructions, run where it was called. */
+  readonly macro: boolean;
 }
 
 /**
@@ -81,6 +83,8 @@ export interface Procedure {
  *        driver again with its value; `index` is what # outputs meanwhile
  *        (MAP, FILTER, CASCADE...);
  *  result end the loop with this value;
+ *  enter run a procedure with these inputs (a macro's body, so it isn't
+ *        expanded again), then call the driver again with its output;
  *  null  end the loop, with no value.
  */
 export type LoopStep =
@@ -88,6 +92,7 @@ export type LoopStep =
   | { readonly tail: LogoList }
   | { readonly apply: Datum; readonly args: readonly Datum[]; readonly index: number; readonly rests?: readonly Datum[] }
   | { readonly result: Datum }
+  | { readonly enter: Procedure; readonly args: readonly Datum[] }
   | null;
 /** Called with the value of the last `run` (undefined if it had none, and at the start). */
 export type Driver = (value: Datum | undefined) => LoopStep;
@@ -195,7 +200,7 @@ export class Interpreter implements Workspace {
   private pending: string[] = [];
   /** Lines given to load(), run one after another as if typed. */
   private queued: string[] = [];
-  private def: { name: string; key: string; title: LogoList; lines: LogoList[] } | null = null;
+  private def: { name: string; key: string; title: LogoList; lines: LogoList[]; macro: boolean } | null = null;
   /** TYPE's text, waiting for the rest of its line. */
   private lineBuffer = "";
   private topTest: boolean | undefined = undefined;
@@ -272,8 +277,9 @@ export class Interpreter implements Workspace {
       }
       const line = read(src);
       const head = line.at(0);
-      if (typeof head === "string" && head.toLowerCase() === "to") {
-        this.beginDefinition(line);
+      const word = typeof head === "string" ? head.toLowerCase() : "";
+      if (word === "to" || word === ".macro") {
+        this.beginDefinition(line, word === ".macro");
       } else if (line.length > 0) {
         this.frames.push(new Frame(TOP, compile(line, "stmt", this), 0));
       }
@@ -291,12 +297,13 @@ export class Interpreter implements Workspace {
     this.accept(text);
   }
 
-  private beginDefinition(line: LogoList): void {
+  private beginDefinition(line: LogoList, macro: boolean): void {
+    const caller = macro ? ".macro" : "to";
     const name = line.at(1);
-    if (name === undefined) throw new LogoError("not enough inputs to to", E.NOT_ENOUGH_INPUTS);
-    const key = this.checkName("to", name);
-    parseParams("to", line.rest().rest(), true); // reject bad inputs now, not at END
-    this.def = { name: name as string, key, title: line, lines: [] };
+    if (name === undefined) throw new LogoError(`not enough inputs to ${caller}`, E.NOT_ENOUGH_INPUTS);
+    const key = this.checkName(caller, name);
+    parseParams(caller, line.rest().rest(), true); // reject bad inputs now, not at END
+    this.def = { name: name as string, key, title: line, lines: [], macro };
   }
 
   /** A name for TO or DEFINE: one a plain call can reach, and not a primitive's. */
@@ -315,28 +322,29 @@ export class Interpreter implements Workspace {
     const head = line.at(0);
     if (line.length === 1 && typeof head === "string" && head.toLowerCase() === "end") {
       this.def = null;
-      this.install(def.name, def.key, parseParams("to", def.title.rest().rest(), true), def.lines);
+      this.install(def.name, def.key, parseParams("to", def.title.rest().rest(), true), def.lines, def.macro);
       this.print(`${def.name} defined`, "info");
     } else if (line.length > 0) {
       def.lines.push(line);
     }
   }
 
-  private install(name: string, key: string, p: Params, lines: readonly LogoList[]): void {
-    this.procs.set(key, makeProcedure("to", name, p, lines));
+  private install(name: string, key: string, p: Params, lines: readonly LogoList[], macro = false): void {
+    this.procs.set(key, makeProcedure("to", name, p, lines, macro));
     this.generation++;
   }
 
-  /** DEFINE: text is [[inputs...] [line] [line]...], as TEXT outputs. */
-  define(name: Datum, text: LogoList): void {
-    const key = this.checkName("define", name);
+  /** DEFINE (and .DEFMACRO): text is [[inputs...] [line] [line]...], as TEXT outputs. */
+  define(name: Datum, text: LogoList, macro = false): void {
+    const caller = macro ? ".defmacro" : "define";
+    const key = this.checkName(caller, name);
     const inputs = text.at(0);
-    if (inputs === undefined || !isList(inputs)) throw badInput("define", text);
+    if (inputs === undefined || !isList(inputs)) throw badInput(caller, text);
     const lines = text.rest().toArray();
     for (const l of lines) {
-      if (!isList(l)) throw badInput("define", text);
+      if (!isList(l)) throw badInput(caller, text);
     }
-    this.install(name as string, key, parseParams("define", inputs, false), lines as LogoList[]);
+    this.install(name as string, key, parseParams(caller, inputs, false), lines as LogoList[], macro);
   }
 
   /** TEXT: the inverse of DEFINE. */
@@ -363,7 +371,8 @@ export class Interpreter implements Workspace {
   loadDefinitions(lines: readonly string[]): void {
     if (this.running) return;
     for (const src of lines) {
-      if (!this.def && lineHead(src)?.head !== "to") continue;
+      const head = lineHead(src)?.head;
+      if (!this.def && head !== "to" && head !== ".macro") continue;
       this.accept(src);
     }
     if (this.def) this.halt();
@@ -371,7 +380,7 @@ export class Interpreter implements Workspace {
 
   /** The TO line that would define a procedure (for HELP). */
   title(p: Procedure): string {
-    const out = ["to", p.name, ...p.required.map((n) => `:${n}`)];
+    const out = [p.macro ? ".macro" : "to", p.name, ...p.required.map((n) => `:${n}`)];
     for (const o of p.optional) out.push(`[:${o.name} ${o.dflt.map(showForm).join(" ")}]`);
     if (p.rest !== null) out.push(`[:${p.rest}]`);
     if (p.arity.dflt !== p.required.length) out.push(String(p.arity.dflt));
@@ -386,6 +395,7 @@ export class Interpreter implements Workspace {
     this.pending = [];
     this.queued = [];
     this.def = null;
+    this.turtle.cancelFilled();
   }
 
   // Running -------------------------------------------------------------------
@@ -447,6 +457,7 @@ export class Interpreter implements Workspace {
         const e = fromEngine(thrown);
         if (!this.caught(e)) {
           this.report(e);
+          this.turtle.cancelFilled();
           this.cut(0);
           this.stack = [];
           this.queued = [];
@@ -608,7 +619,8 @@ export class Interpreter implements Workspace {
     }
     const proc = this.procs.get(ins.name);
     if (!proc) throw new LogoError(`I don't know how to ${ins.name}`, E.DONT_KNOW);
-    this.enter(proc, args);
+    if (proc.macro) this.expand(proc, args);
+    else this.enter(proc, args);
   }
 
   /** True when the frame's next instruction ends its procedure's last instruction. */
@@ -987,12 +999,40 @@ export class Interpreter implements Workspace {
     this.advance(f, undefined);
   }
 
+  /**
+   * A macro call (.MACRO): runs the macro's body for its output, a list of
+   * instructions, then runs that list in the macro's place, as RUN would, so
+   * a STOP or OUTPUT in it acts on the caller, its value is the call's, and
+   * a call at the end of the caller's last line is still a tail call.
+   */
+  private expand(proc: Procedure, args: readonly Datum[]): void {
+    let entered = false;
+    this.loop(proc.name, (v) => {
+      if (!entered) {
+        entered = true;
+        return { enter: proc, args };
+      }
+      if (v === undefined || !isList(v)) {
+        throw new LogoError(`Macro returned ${v === undefined ? "nothing" : showForm(v)} instead of a list`, E.MACRO_RETURNED);
+      }
+      return { tail: v };
+    });
+  }
+
   private advance(f: Frame, value: Datum | undefined): void {
     const next = f.driver!(value);
     if (next !== null && "run" in next) {
       f.code = compile(next.run, next.expr ? "expr" : "stmt", this);
       f.expr = next.expr;
       f.pc = 0;
+      return;
+    }
+    if (next !== null && "enter" in next) {
+      // As for apply: the procedure's frame goes on top; its output comes back here.
+      f.code = NO_CODE;
+      f.expr = true;
+      f.pc = 0;
+      this.enter(next.enter, next.args);
       return;
     }
     if (next !== null && "apply" in next) {
@@ -1212,7 +1252,7 @@ function parseParams(caller: string, items: LogoList, colons: boolean): Params {
   return p;
 }
 
-function makeProcedure(caller: string, name: string, p: Params, lines: readonly LogoList[]): Procedure {
+function makeProcedure(caller: string, name: string, p: Params, lines: readonly LogoList[], macro = false): Procedure {
   const nreq = p.required.length;
   const max = p.rest !== null ? Infinity : nreq + p.optional.length;
   const dflt = p.dflt ?? nreq;
@@ -1226,5 +1266,6 @@ function makeProcedure(caller: string, name: string, p: Params, lines: readonly 
     lines,
     arity: { min: nreq, dflt, max },
     defaults: p.optional.map((o) => LogoList.of(["make", `"${o.name}`, ...o.dflt])),
+    macro,
   };
 }

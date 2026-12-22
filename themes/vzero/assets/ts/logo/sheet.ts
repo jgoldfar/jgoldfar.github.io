@@ -33,6 +33,8 @@ import { DEFAULT_SCREEN } from "./turtle.ts";
 export interface SheetOptions {
   readonly onPrint: (text: string, kind: PrintKind) => void;
   readonly instant: () => boolean;
+  /** HELP asked for a command's example, in order with the printed lines. */
+  readonly onExample: (name: string) => void;
 }
 
 /** Where screen units land on a canvas: device px per unit, and the origin in device px. */
@@ -109,7 +111,12 @@ export class Sheet {
     const r = (n: number): string => formatNumber(Math.round(n * 100) / 100);
     const n = this.list.drawn;
     const lines = n === 1 ? "1 line" : `${n} lines`;
-    return `Turtle drawing, ${lines}. Turtle at ${r(this.x)}, ${r(this.y)}, heading ${r(this.h)}${this.shown ? "" : " (hidden)"}.`;
+    const { labels, fills } = this.list.summary();
+    const filled = fills === 0 ? "" : fills === 1 ? ", 1 filled area" : `, ${fills} filled areas`;
+    // What a sighted visitor can read: the labels (the first few).
+    const shown = labels.slice(0, 5).map((l) => `"${l}"`).join(", ");
+    const text = labels.length === 0 ? "" : ` Labels: ${shown}${labels.length > 5 ? ` and ${labels.length - 5} more` : ""}.`;
+    return `Turtle drawing, ${lines}${filled}.${text} Turtle at ${r(this.x)}, ${r(this.y)}, heading ${r(this.h)}${this.shown ? "" : " (hidden)"}.`;
   }
 
   /** Animates the next slice of events; call once per animation frame. */
@@ -224,7 +231,7 @@ export class Sheet {
       } else if (e.t === "pen") {
         flushBatch();
         list.apply(e);
-      } else if (e.t === "arc" || e.t === "label" || e.t === "fill") {
+      } else if (e.t === "arc" || e.t === "label" || e.t === "fill" || e.t === "poly") {
         flushBatch();
         this.shape(ctx, e, list.style, this.view);
         list.apply(e);
@@ -254,6 +261,9 @@ export class Sheet {
         break;
       case "print":
         this.opts.onPrint(e.text, e.kind);
+        break;
+      case "example":
+        this.opts.onExample(e.name);
         break;
       case "wait":
         if (Number.isFinite(now)) this.waitUntil = now + e.ms;
@@ -300,6 +310,19 @@ export class Sheet {
   private shape(ctx: CanvasRenderingContext2D, e: Shape, style: PenEvent, v: View): void {
     if (e.t === "fill") {
       floodFill(ctx, v.ox + e.x * v.k, v.oy - e.y * v.k, style.color);
+      return;
+    }
+    if (e.t === "poly") {
+      // Behind everything drawn so far, as on empty paper; even-odd, so a star has a hole.
+      this.toDevice(ctx, v);
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.fillStyle = e.color;
+      ctx.beginPath();
+      ctx.moveTo(e.pts[0]!, e.pts[1]!);
+      for (let i = 2; i < e.pts.length; i += 2) ctx.lineTo(e.pts[i]!, e.pts[i + 1]!);
+      ctx.closePath();
+      ctx.fill("evenodd");
+      ctx.globalCompositeOperation = "source-over";
       return;
     }
     this.pen(ctx, style);

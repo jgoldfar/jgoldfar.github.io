@@ -215,6 +215,26 @@ fn("background bg", (vm) => colorDatum(vm.turtle.background), 0);
 fn("setpalette", (vm, a, n) => vm.turtle.setPalette(paletteIndex(n, a[0]!, FIRST_SETTABLE), rgb(n, a[1]!)), 2);
 fn("palette", (vm, a, n) => listOf(...vm.turtle.rgb(paletteIndex(n, a[0]!))), 1);
 fn("fill", (vm) => vm.turtle.fill(), 0);
+// FILLED: runs the instructions, then fills the polygon through every point
+// the turtle visited (pen up or down) behind what they drew.
+control(
+  "filled",
+  (vm, a, n) => {
+    const c = color(n, a[0]!);
+    const body = runnable(a[1]!, n);
+    let started = false;
+    vm.loop(n, () => {
+      if (!started) {
+        started = true;
+        vm.turtle.beginFilled();
+        return { run: body, expr: false };
+      }
+      vm.turtle.endFilled(c);
+      return null;
+    });
+  },
+  2,
+);
 fn("label", (vm, a) => vm.turtle.label(printForm(a[0]!)), 1);
 fn(
   "arc",
@@ -1329,6 +1349,7 @@ control(
 // Workspace -------------------------------------------------------------------
 
 fn("define", (vm, a, n) => vm.define(a[0]!, list(n, a[1]!)), 2);
+fn(".defmacro", (vm, a, n) => vm.define(a[0]!, list(n, a[1]!), true), 2);
 fn("text", (vm, a, n) => vm.text(word(n, a[0]!)), 1);
 
 /** Names: a word, or a list of words. */
@@ -1438,5 +1459,6 @@ fn("plist", (vm, a, n) => vm.plists.plist(word(n, a[0]!)), 1);
 fn("procedurep procedure?", (vm, a, n) => tf(PRIMS.has(lower(word(n, a[0]!))) || !!vm.procedure(word(n, a[0]!))), 1);
 fn("primitivep primitive?", (_, a, n) => tf(PRIMS.has(lower(word(n, a[0]!)))), 1);
 fn("definedp defined?", (vm, a, n) => tf(!!vm.procedure(word(n, a[0]!))), 1);
+fn("macrop macro?", (vm, a, n) => tf(!!vm.procedure(word(n, a[0]!))?.macro), 1);
 // One input, which may be left off at the end of a line (parser.ts).
 fn("help", (vm, a, n) => help(vm, PRIMS, a.length > 0 ? word(n, a[0]!) : undefined), 1, 0, 1);

@@ -1,0 +1,256 @@
+# One example per command, for HELP on that command (help.ts). Fetched
+# only the first time someone asks help "<command>", never with the
+# console itself. Each line is "name: example"; lines starting with four
+# spaces continue the example above: TO...END bodies, and calls to a
+# procedure DEFINE just made (a line is parsed before it runs, so the
+# call must come on a later line). Every example runs on its own in a
+# fresh session without an error (test/logo.test.ts checks); a one-line
+# example gets a Try button that puts it at the prompt.
+
+# Turtle graphics
+forward: repeat 4 [forward 50 right 90]
+back: fd 60 back 30 show pos
+left: repeat 3 [fd 60 left 120]
+right: repeat 5 [fd 80 right 144]
+penup: fd 20 penup fd 20 pendown fd 20
+pendown: pu fd 30 pendown fd 30
+pendownp: penup print pendownp
+showturtle: hideturtle fd 50 showturtle
+hideturtle: hideturtle repeat 36 [fd 10 rt 10]
+shownp: print shownp
+clearscreen: fd 50 rt 90 clearscreen show pos
+clean: fd 50 clean show pos
+home: setxy 40 60 home show pos
+setxy: setxy 50 50 setxy -50 50 home
+setx: setx 80 show pos
+sety: sety -60 show pos
+setpos: setpos [30 -40] show pos
+setheading: setheading 90 fd 50
+xcor: setx 25 print xcor
+ycor: sety 25 print ycor
+pos: fd 30 rt 90 fd 40 show pos
+heading: rt 45 print heading
+towards: print towards [100 100]
+wrap: wrap rt 30 fd 400
+window: window fd 200 print ycor
+fence: fence catch "error [fd 200] print ycor
+turtlemode: print turtlemode
+setscreensize: setscreensize 600 repeat 4 [fd 250 rt 90]
+screensize: show screensize
+setscrunch: setscrunch 2 1 repeat 36 [fd 10 rt 10]
+scrunch: show scrunch
+
+# Pen and colour
+setpencolor: setpencolor 4 fd 50 setpencolor [0 50 100] fd 50
+pencolor: setpc 2 print pencolor
+setpensize: setpensize 6 fd 60
+pensize: setpensize 3 show pensize
+penpaint: penerase fd 30 penpaint fd 30
+penerase: fd 80 bk 40 penerase fd 40
+penreverse: penreverse fd 80 bk 40
+penmode: penerase print penmode
+setbackground: setbackground 11 repeat 4 [fd 50 rt 90]
+background: show background
+setpalette: setpalette 8 [100 40 70] setpc 8 setpensize 4 fd 60
+palette: show palette 4
+fill: repeat 4 [fd 60 rt 90] rt 45 pu fd 20 setpc 14 fill
+filled: filled 14 [repeat 5 [fd 80 rt 144]]
+label: pu setxy -40 0 label [Hello Logo]
+arc: arc 270 50
+
+# Control
+repeat: repeat 6 [fd 40 rt 60]
+forever: forever [fd 2 rt 3]
+repcount: repeat 3 [print repcount]
+for: for [i 1 5] [print :i * :i]
+while: make "n 1 while [:n < 100] [make "n :n * 2] print :n
+until: make "n 1 until [:n > 100] [make "n :n * 3] print :n
+do.while: make "n 0 do.while [make "n :n + 1] [:n < 5] print :n
+do.until: make "n 0 do.until [make "n :n + 1] [:n = 5] print :n
+if: if 3 > 2 [print [three is bigger]]
+ifelse: ifelse 2 > 3 [print "yes] [print "no]
+case: print case 2 [[[1] "one] [[2 3] "few] [else "many]]
+cond: make "x 7 print cond [[[:x < 5] "small] [else "big]]
+test: test 3 > 2 iftrue [print "yes] iffalse [print "no]
+iftrue: test 1 = 1 iftrue [print "equal]
+iffalse: test 1 = 2 iffalse [print "different]
+run: run [print sum 2 3]
+runresult: show runresult [sum 2 3]
+ignore: ignore sum 2 3
+stop: define "countdown [[n] [if :n = 0 [stop] print :n countdown :n - 1]]
+    countdown 3
+output: define "double [[n] [output :n * 2]]
+    print double 21
+catch: catch "oops [print 1 throw "oops print 2] print 3
+throw: print catch "found [foreach [3 8 5] [if ? > 4 [(throw "found ?)]]]
+error: catch "error [fd "x] show error
+apply: print apply "sum [3 4]
+invoke: print (invoke "word "a "b)
+?: show map [? * ?] [1 2 3]
+map: show map [? * 10] [1 2 3]
+map.se: show map.se [list ? ?] [a b]
+filter: show filter [? > 2] [1 5 2 4]
+find: print find [? > 2] [1 5 2 4]
+reduce: print reduce "sum [1 2 3 4]
+foreach: foreach [apple pear] [print ?]
+cascade: print cascade 5 [? * 2] 1
+crossmap: show crossmap [word ?1 ?2] [[a b] [1 2]]
+#: foreach [a b c] [print se # ?]
+?rest: show map [?rest] [a b c]
+runparse: show runparse [print 3+4]
+.maybeoutput: define "f [[x] [.maybeoutput :x]]
+    print f 5
+`: show `[2 plus 3 is ,[sum 2 3]]
+wait: repeat 3 [print repcount wait 20]
+
+# Words and lists
+first: print first [apple pear plum]
+butfirst: show butfirst [apple pear plum]
+last: print last "hello
+butlast: print butlast "hello
+firsts: show firsts [[a b] [c d]]
+butfirsts: show butfirsts [[a b] [c d]]
+item: print item 2 [apple pear plum]
+count: print count [apple pear plum]
+fput: show fput "a [b c]
+lput: show lput "d [b c]
+list: show list "a [b c]
+sentence: show sentence "a [b c]
+word: print word "sun "flower
+combine: show combine "a [b c]
+reverse: print reverse "stressed
+member: show member "c [a b c d]
+remove: show remove "b [a b c b]
+remdup: show remdup [a b a c b]
+pick: print pick [heads tails]
+lowercase: print lowercase "HeLLo
+uppercase: print uppercase "hello
+ascii: print ascii "A
+char: print char 65
+quoted: show quoted "hello
+gensym: print gensym
+parse: show parse "|fd 10 rt 90|
+array: make "a array 3 setitem 1 :a "x show :a
+listtoarray: show listtoarray [a b c]
+arraytolist: show arraytolist {a b c}
+setitem: make "a {1 2 3} setitem 2 :a 20 show :a
+mdarray: show mdarray [2 3]
+mditem: make "m mdarray [2 2] mdsetitem [1 2] :m "x print mditem [1 2] :m
+mdsetitem: make "m mdarray [2 2] mdsetitem [2 1] :m 5 show :m
+
+# Numbers
+sum: print (sum 1 2 3 4)
+difference: print difference 10 4
+product: print product 6 7
+quotient: print quotient 7 2
+remainder: print remainder 7 3
+modulo: print modulo -7 3
+minus: print minus 5
+abs: print abs -8
+int: print int 3.7
+round: print round 3.5
+sqrt: print sqrt 2
+power: print power 2 10
+exp: print exp 1
+ln: print ln 10
+log10: print log10 1000
+sin: print sin 30
+cos: print cos 60
+arctan: print arctan 1
+random: print random 6
+rerandom: (rerandom 7) print random 100 (rerandom 7) print random 100
+radsin: print radsin 1
+radcos: print radcos 0
+radarctan: print radarctan 1
+bitand: print bitand 12 10
+bitor: print bitor 12 10
+bitxor: print bitxor 12 10
+bitnot: print bitnot 0
+ashift: print ashift 1 4
+lshift: print lshift 256 -4
+iseq: show iseq 1 5
+rseq: show rseq 0 1 5
+form: print form 3.14159 8 2
+
+# Logic
+equalp: print equalp [a b] [a b]
+notequalp: print notequalp 1 2
+lessp: print lessp 2 3
+greaterp: print greaterp 2 3
+lessequalp: print lessequalp 3 3
+greaterequalp: print greaterequalp 2 3
+numberp: print numberp "42
+wordp: print wordp [a]
+listp: print listp [a]
+arrayp: print arrayp {a}
+emptyp: print emptyp []
+memberp: print memberp "b [a b c]
+substringp: print substringp "ell "hello
+beforep: print beforep "apple "banana
+and: print and 1 < 2 2 < 3
+or: print or 1 > 2 2 < 3
+not: print not 1 = 2
+
+# Variables and property lists
+make: make "size 40 repeat 4 [fd :size rt 90]
+name: name 5 "x print :x
+thing: make "x 7 print thing "x
+local: define "f [[] [local "x make "x 5 print :x]]
+    f print namep "x
+localmake: define "f [[] [localmake "x 5 print :x]]
+    f
+namep: make "x 1 print namep "x
+push: make "s [] push "s 1 push "s 2 show :s
+pop: make "s [1 2 3] print pop "s show :s
+queue: make "q [] queue "q 1 queue "q 2 show :q
+dequeue: make "q [1 2 3] print dequeue "q show :q
+pprop: pprop "cat "sound "meow print gprop "cat "sound
+gprop: pprop "dog "legs 4 print gprop "dog "legs
+remprop: pprop "a "b 1 remprop "a "b show plist "a
+plist: pprop "a "b 1 show plist "a
+
+# Procedures and the workspace
+to: to square :size
+    repeat 4 [fd :size rt 90]
+    end
+    square 50
+end: to triangle :size
+    repeat 3 [fd :size rt 120]
+    end
+    triangle 60
+define: define "sq [[n] [repeat 4 [fd :n rt 90]]]
+    sq 40
+.defmacro: .defmacro "twice [[cmds] [output se :cmds :cmds]]
+    twice [fd 30 rt 90]
+.macro: .macro unless :cond :cmds
+    output (list "if quoted not :cond :cmds)
+    end
+    unless 2 > 3 [print [2 is not bigger]]
+text: define "sq [[n] [fd :n]] show text "sq
+erase: define "f [[] [print 1]] erase "f print definedp "f
+ern: make "x 1 ern "x print namep "x
+erall: make "x 1 erall print namep "x
+erps: define "f [[] []] erps print definedp "f
+erns: make "x 1 erns print namep "x
+po: define "sq [[n] [repeat 4 [fd :n rt 90]]] po "sq
+pot: define "sq [[n] [repeat 4 [fd :n rt 90]]] pot "sq
+pots: define "sq [[n] [fd :n]] pots
+pops: define "sq [[n] [fd :n]] pops
+pons: make "x 3 pons
+poall: make "x 3 define "f [[] [print :x]] poall
+contents: make "x 1 show contents
+buried: define "f [[] []] bury "f show buried
+procedures: define "f [[] []] show procedures
+bury: define "f [[] []] bury "f pots
+unbury: define "f [[] []] bury "f unbury "f pots
+procedurep: print procedurep "fd
+primitivep: print primitivep "fd
+definedp: define "f [[] []] print definedp "f
+macrop: .defmacro "m [[] [output []]] print macrop "m
+
+# The console
+print: print [hello world]
+show: show [hello world]
+type: type "a type "b print "c
+help: help "fd
+bye: bye

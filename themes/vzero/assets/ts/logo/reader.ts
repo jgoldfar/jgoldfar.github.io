@@ -205,7 +205,7 @@ export function splitProgram(text: string): { readonly definitions: readonly str
     if (inDefinition) {
       definitions.push(src);
       if (h?.head === "end" && h.alone) inDefinition = false;
-    } else if (h?.head === "to") {
+    } else if (h?.head === "to" || h?.head === ".macro") {
       definitions.push(src);
       inDefinition = true;
     } else {

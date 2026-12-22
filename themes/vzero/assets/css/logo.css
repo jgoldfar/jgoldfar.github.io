@@ -208,6 +208,13 @@
 .logo-console__line--error { color: var(--logo-error); }
 .logo-console__line--info { color: var(--logo-accent); }
 
+/* A multi-line HELP example, as it would be typed. */
+.logo-console__example-code {
+  padding-inline-start: 2ch;
+  color: var(--logo-text);
+  white-space: pre;
+}
+
 .logo-console__try {
   padding-inline: 0.5rem;
   text-align: start;

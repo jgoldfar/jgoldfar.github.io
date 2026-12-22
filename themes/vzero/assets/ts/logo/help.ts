@@ -76,11 +76,34 @@ export function help(vm: Interpreter, prims: ReadonlyMap<string, Prim>, topic: s
     const entry = Object.hasOwn(x.commands, primary) ? x.commands[primary] : undefined;
     if (entry) {
       say(line(prims, primary, entry));
+      vm.emit({ t: "example", name: primary }); // the console shows it, fetching examples the first time
       say(`(help "${x.name} lists the others in ${x.title.toLowerCase()}.)`);
       return;
     }
   }
   say(`No help available on ${topic}`);
+}
+
+/**
+ * assets/logo/help-examples.txt: "name: example" per line; lines starting
+ * with four spaces continue the example above; "#" alone or "# ..." is a
+ * comment (so "#: ..." is the example for #).
+ */
+export function parseExamples(text: string): Map<string, string> {
+  const out = new Map<string, string>();
+  let last = "";
+  for (const raw of text.split(/\r?\n/)) {
+    if (raw.trim() === "" || raw === "#" || raw.startsWith("# ")) continue;
+    if (raw.startsWith("    ") && last !== "") {
+      out.set(last, `${out.get(last)!}\n${raw.slice(4)}`);
+      continue;
+    }
+    const at = raw.indexOf(": ");
+    if (at <= 0) continue;
+    last = raw.slice(0, at);
+    out.set(last, raw.slice(at + 2));
+  }
+  return out;
 }
 
 function namesOf(prims: ReadonlyMap<string, Prim>, prim: Prim): string[] {
