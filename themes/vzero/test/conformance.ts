@@ -5,7 +5,7 @@
  * under both. Bitbucket CI runs it report-only (Debian packages ucblogo);
  * locally it needs ucblogo installed. ROADMAP.md, Phase 6.
  *
- *   node conformance.js corpus.json        (UCBLOGO="xvfb-run -a ucblogo" to wrap it)
+ *   node conformance.js corpus.json        (needs an X display: DISPLAY, or Xvfb in CI)
  *
  * Each case becomes a Logo file that UCBLogo runs and quits: PRINT output
  * goes to a file (SETWRITE), since the graphical UCBLogo may write to its
@@ -144,7 +144,18 @@ const ACCEPTED = new Map<string, string>([
   ["phase2: non-tail recursion still overflows", LIMIT],
 ]);
 
+/**
+ * UCBLOGO: the command, as words ("ucblogo"). It needs an X display; CI
+ * starts one Xvfb for the whole run and sets DISPLAY, rather than an
+ * `xvfb-run` per case, whose own children a timeout's kill doesn't reach.
+ */
 const command = (process.env.UCBLOGO ?? "ucblogo").split(" ").filter((s) => s !== "");
+/**
+ * UCBLOGO_MEMORY_MB: each UCBLogo run's address-space cap (ulimit -v), so
+ * a case without our limits (iseq 1 1e9, unbounded recursion) stops at
+ * "out of space" instead of filling the CI machine.
+ */
+const MEMORY_KB = Math.round(Number(process.env.UCBLOGO_MEMORY_MB || 768) * 1024);
 const dir = mkdtempSync("/tmp/logo-conformance-");
 
 const PRELUDE = [
@@ -229,8 +240,18 @@ function ucblogo(src: string, id: string, viaStdin = false, timeout = 10_000): R
   const text = driver(src, `${id}.out`);
   writeFileSync(`${dir}/${id}.lg`, text);
   writeFileSync(`${dir}/${id}.out`, "");
-  const args = viaStdin ? command.slice(1) : [...command.slice(1), `${id}.lg`];
-  const r = spawnSync(command[0]!, args, { cwd: dir, input: viaStdin ? text : "", encoding: "utf8", timeout });
+  const args = viaStdin ? command : [...command, `${id}.lg`];
+  // Under sh only to set the memory cap: `exec` makes UCBLogo the process
+  // spawnSync started, so a timeout's SIGKILL reaches it, not a wrapper
+  // that would leave it running (and growing) in the background.
+  const r = spawnSync("sh", ["-c", `ulimit -v ${MEMORY_KB} 2>/dev/null; exec "$@"`, "sh", ...args], {
+    cwd: dir,
+    input: viaStdin ? text : "",
+    encoding: "utf8",
+    timeout,
+    killSignal: "SIGKILL",
+    maxBuffer: 16 * 1024 * 1024,
+  });
   const lines = readFileSync(`${dir}/${id}.out`, "utf8").split("\n");
   if (lines.at(-1) === "") lines.pop();
   return { lines, timedOut: r.error !== undefined, console: consoleLines(r.stdout, r.stderr), detail: r.error ? String(r.error) : "" };

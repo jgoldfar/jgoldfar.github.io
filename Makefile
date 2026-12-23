@@ -339,7 +339,7 @@ bench-budget: test-build ## Check the Logo interpreter's performance budget (gro
 # Differential testing against real UCBLogo (Phase 6): every transcript case
 # from the tests, run under UCBLogo and compared, then a few benchmarks
 # timed under both. Needs ucblogo (Debian: apt-get install ucblogo; under
-# CI also xvfb, for UCBLOGO="xvfb-run -a ucblogo"). Bitbucket runs it
+# CI also an Xvfb display, started once by the pipeline). Bitbucket runs it
 # report-only; it exits 1 if anything differs from UCBLogo that isn't
 # an accepted difference (test/conformance.ts). It also runs the probes in
 # test/conformance-probes.logo (questions for UCBLogo, never a failure),

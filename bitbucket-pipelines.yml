@@ -19,7 +19,14 @@ pipelines:
           # Performance budget: fails only on super-linear growth or a 10x slowdown.
           - make bench-budget
           # Differences from real UCBLogo: reported, never failing the build (yet).
-          - 'make conformance UCBLOGO="xvfb-run -a ucblogo" || echo "conformance: differences from UCBLogo, report-only (see above)"'
+          # One virtual X display for every UCBLogo run (not an xvfb-run per
+          # case: killing a timed-out xvfb-run left UCBLogo and its X server
+          # running, and growing, in the background). Each run is capped at
+          # UCBLOGO_MEMORY_MB (768 by default) by test/conformance.ts.
+          - Xvfb :99 -screen 0 1024x768x24 -nolisten tcp > /dev/null 2>&1 & echo $! > /tmp/xvfb.pid
+          - export DISPLAY=:99 && for i in $(seq 50); do [ -S /tmp/.X11-unix/X99 ] && break; sleep 0.1; done
+          - 'make conformance UCBLOGO=ucblogo || echo "conformance: differences from UCBLogo, report-only (see above)"'
+          - kill "$(cat /tmp/xvfb.pid)" || true
           # Check the outlined (font-free) SVG sources still rasterize, and
           # print template/path diagnostics. -B forces the rebuild, since
           # the committed PNGs look up to date after a fresh checkout.

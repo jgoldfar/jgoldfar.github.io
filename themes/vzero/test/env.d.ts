@@ -17,6 +17,13 @@ declare module "node:child_process" {
   export function spawnSync(
     command: string,
     args: readonly string[],
-    options: { readonly cwd?: string; readonly input?: string; readonly encoding: "utf8"; readonly timeout?: number },
+    options: {
+      readonly cwd?: string;
+      readonly input?: string;
+      readonly encoding: "utf8";
+      readonly timeout?: number;
+      readonly killSignal?: "SIGTERM" | "SIGKILL";
+      readonly maxBuffer?: number;
+    },
   ): { readonly status: number | null; readonly stdout: string; readonly stderr: string; readonly error?: Error };
 }
