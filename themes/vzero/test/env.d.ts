@@ -10,6 +10,7 @@ declare module "node:fs" {
   export function readdirSync(path: URL): string[];
   export function writeFileSync(path: URL | string, data: string): void;
   export function mkdtempSync(prefix: string): string;
+  export function mkdirSync(path: string, options: { readonly recursive: true }): void;
 }
 
 declare module "node:child_process" {

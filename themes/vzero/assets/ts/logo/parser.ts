@@ -245,7 +245,8 @@ class Parser {
   private infixEnd = -1;
 
   constructor(
-    private readonly toks: readonly Token[],
+    /** Not readonly: procedure() splits `fd50` into two tokens. */
+    private readonly toks: Token[],
     private readonly ws: Workspace,
   ) {}
 
@@ -357,7 +358,7 @@ class Parser {
   }
 
   private procedure(name: string, parens: boolean): void {
-    const key = name.toLowerCase();
+    let key = name.toLowerCase();
     if (key === "to" || key === ".macro") throw new LogoError(`${key} can only be used at the top level`, E.TO_IN_PROC);
     const slot = SLOT.exec(key);
     if (slot) {
@@ -366,8 +367,18 @@ class Parser {
       this.call("?", 1);
       return;
     }
-    const arity = this.ws.arity(key);
-    if (!arity) throw new LogoError(`I don't know how to ${name}`, E.DONT_KNOW);
+    let arity = this.ws.arity(key);
+    if (!arity) {
+      // As UCBLogo: with no procedure fd50, `fd50` is `fd 50` (a known
+      // name, then digits). Defining fd50 bumps the generation, so the
+      // line is parsed again and calls it instead.
+      const m = /^(.*\D)(\d+)$/.exec(name);
+      arity = m ? this.ws.arity(m[1]!.toLowerCase()) : undefined;
+      if (!m || !arity) throw new LogoError(`I don't know how to ${name}`, E.DONT_KNOW);
+      this.toks.splice(this.i, 0, { t: "num", v: Number(m[2]), s: m[2]! });
+      name = m[1]!;
+      key = name.toLowerCase();
+    }
     let n = 0;
     // A "-" with a space after it subtracts, even where an input should
     // start, as in UCBLogo: `show - 4` has no input to subtract from.

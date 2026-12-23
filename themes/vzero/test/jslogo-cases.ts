@@ -363,7 +363,7 @@ export const jslogoCases: readonly (readonly [string, string, readonly string[]]
   ["unbound variable in an expression", 'make "x :i + 1', ["! i has no value"]],
   ["unclosed parentheses", "show ( 1 + 2\nshow ( 1 + 2 3\nshow (list 1 2 3", ["! too many ('s", "! too many inputs to +", "! too many ('s"]],
   ["bad inputs", "show (minus [])\nmake [] 123", ["! minus doesn't like [] as input", "! make doesn't like [] as input"]],
-  ["no space after a procedure name", "fd50", ["! I don't know how to fd50"]],
+  ["no space after a procedure name", "fd50", []],
   ["bad procedure names", "to 123\nto +", ["! to doesn't like 123 as input", "! to doesn't like + as input"]],
   ["primitives can't be redefined", 'to fd :x\ndefine "fd [[x] [bk :x]]', ["! fd is a primitive", "! fd is a primitive"]],
   ["text of an unknown procedure", 'show text "nosuchproc', ["! I don't know how to nosuchproc"]],

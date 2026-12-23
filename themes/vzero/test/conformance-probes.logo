@@ -1,0 +1,49 @@
+; Questions for UCBLogo, run by `make conformance` (test/conformance.ts)
+; under both interpreters and printed side by side. Never a failure: a
+; probe is for finding out. Once answered, turn it into a test case in
+; logo.test.ts (which then runs in every conformance report) or an entry in
+; LOGO-DEVIATIONS.md, and take it out of here.
+;
+; Each probe starts with a line ";;; name"; the lines up to the next are
+; typed in one at a time, as a test case's are.
+
+;;; turtlemode and penmode spelling
+print turtlemode
+print penmode
+
+;;; a macro that outputs nothing
+.defmacro "m [[] []]
+m
+
+;;; and/or short-circuit on list inputs
+show and "false [print "ran "true]
+show (or "true [print "ran "false])
+
+;;; modulo and remainder signs
+show modulo 7 -4
+show remainder 7 -4
+show modulo -7 4
+
+;;; a list as the condition of if
+if [true] [print 1]
+
+;;; infix errors name the operator or the primitive
+show "a + 1
+show 1 / 0
+
+;;; for with a several-word limit
+for [i 1 2 + 1] [print :i]
+
+;;; backslash inside a list
+show [a\;b]
+
+;;; array origin with spaces
+show item 0 {a b} @ 0
+
+;;; mdarray with a zero dimension
+show mdarray [1 2 0]
+
+;;; words built by primitives lose their bars
+make "w word "|(a| "|)|
+show :w
+show count :w

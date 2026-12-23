@@ -340,11 +340,19 @@ bench-budget: test-build ## Check the Logo interpreter's performance budget (gro
 # from the tests, run under UCBLogo and compared, then a few benchmarks
 # timed under both. Needs ucblogo (Debian: apt-get install ucblogo; under
 # CI also xvfb, for UCBLOGO="xvfb-run -a ucblogo"). Bitbucket runs it
-# report-only; it exits 1 if anything differs.
+# report-only; it exits 1 if anything differs from UCBLogo that isn't
+# an accepted difference (test/conformance.ts). It also runs the probes in
+# test/conformance-probes.logo (questions for UCBLogo, never a failure),
+# and leaves report.json plus each differing case's driver (run one by hand
+# with `ucblogo c12.lg`) in CONFORMANCE_REPORT, a Bitbucket artifact.
+#   make conformance CONFORMANCE_ONLY='fd50|probe:'   (only matching cases; no timing)
 UCBLOGO?=ucblogo
+CONFORMANCE_REPORT?=$(CURDIR)/conformance-report
 conformance: test-build ## Compare the Logo interpreter with real UCBLogo (needs ucblogo)
 	LOGO_CORPUS=$(TEST_OUT)/corpus.json node $(TEST_OUT)/test/logo.test.js > /dev/null
-	UCBLOGO="$(UCBLOGO)" node $(TEST_OUT)/test/conformance.js $(TEST_OUT)/corpus.json
+	$(RM) -r $(CONFORMANCE_REPORT)
+	UCBLOGO="$(UCBLOGO)" CONFORMANCE_REPORT="$(CONFORMANCE_REPORT)" CONFORMANCE_ONLY="$(CONFORMANCE_ONLY)" \
+		node $(TEST_OUT)/test/conformance.js $(TEST_OUT)/corpus.json $(THEME_DIR)/test/conformance-probes.logo
 .PHONY: conformance
 
 # The same under V8's sampling profiler: one .cpuprofile per run in

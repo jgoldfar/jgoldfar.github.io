@@ -13,7 +13,8 @@ Each entry is one of:
 - **Limit**: a bound UCBLogo doesn't have, so a program (or a share link)
   can't freeze the tab.
 - **Unconfirmed**: our reading of the manual, not yet checked against
-  UCBLogo itself. `make conformance` runs every test case under real
+  UCBLogo itself. `make conformance` runs every test case, and the open
+  questions in `test/conformance-probes.logo`, under real
   UCBLogo (report-only in Bitbucket CI); each of these will be confirmed,
   fixed, or moved to another kind once its report has been read.
 
@@ -72,7 +73,6 @@ step.
 | TO or .MACRO inside a line is refused before the line runs | Deliberate | UCBLogo runs the line up to them first. |
 | TYPE's output ends when the typed line does | Deliberate | The console's next prompt starts a line. In UCBLogo `type 1` then `type 2` print `12`. |
 | PO and PONS write `make` and `pprop`, variables in the order made | Deliberate | UCBLogo writes `Make` and `Pprop`, in its hash table's order. |
-| `fd50` is "I don't know how to fd50" | Unconfirmed | UCBLogo printed no error in two conformance runs; the "fd50 probe" case asks whether it moved the turtle. |
 | TEST's result lasts from one top-level line to the next | Unconfirmed | Under `make conformance` UCBLogo's doesn't outlive the CATCH each line runs in, so only the "on one line" case is compared; at UCBLogo's own prompt it may last. |
 | `.macro`: "Macro returned nothing instead of a list" | Unconfirmed | The wording when a macro outputs nothing. |
 | `{}` literals in a procedure are shared between runs | Unconfirmed | As in UCBLogo, we believe. |

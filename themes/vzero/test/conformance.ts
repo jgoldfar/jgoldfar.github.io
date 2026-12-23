@@ -26,14 +26,27 @@
  *  - timed out: UCBLogo didn't finish. An error outside any CATCH (a bad
  *    TO line, a stray "]", THROW "TOPLEVEL) stops its file and leaves it
  *    waiting at its window; some cases are slow by design (our limits).
+ *    It's run once more with the driver typed on UCBLogo's standard input
+ *    (where an error is printed and the next line read), and both runs'
+ *    terminal output is reported, for what UCBLogo said.
  *  - skipped: what only we have (the console, the screen size, random
  *    numbers from another generator); SCREEN lists the cases whose result
  *    depends on the screen's size, which under xvfb is UCBLogo's window.
- *  - differs: anything else. Exit status 1 if any case differs, so the
- *    report is honest; Bitbucket runs it report-only for now.
+ *  - differs: anything else, reported with the first line that differs and
+ *    anything UCBLogo wrote to its terminal. Exit status 1 if any case
+ *    differs, so the report is honest; Bitbucket runs it report-only.
+ *
+ * For insight beyond the log:
+ *  - CONFORMANCE_REPORT=dir: report.json (every case not the same, with
+ *    both outputs and the terminal's) and each one's driver, c12.lg, to
+ *    run by hand. Bitbucket keeps it as an artifact.
+ *  - CONFORMANCE_ONLY=pattern: only the cases (and probes, "probe: ...")
+ *    whose "group: name" match; no timing.
+ *  - A second argument, test/conformance-probes.logo: questions for
+ *    UCBLogo, run under both and printed side by side, never a failure.
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { EventQueue } from "../assets/ts/logo/events.ts";
 import { Interpreter } from "../assets/ts/logo/interpreter.ts";
 import { incomplete, lineHead } from "../assets/ts/logo/reader.ts";
@@ -146,7 +159,11 @@ const PRELUDE = [
   'bury [[conformance.report] [conformance.ok]]',
 ];
 
-/** A case's source as a file for UCBLogo: instruction lines (as typed) wrapped, definitions as is. */
+/**
+ * A case's source as a file for UCBLogo: instruction lines (as typed)
+ * wrapped, definitions as is. Output goes to `out`, a file name relative to
+ * the working directory, so a driver kept in the report runs anywhere.
+ */
 function driver(src: string, out: string): string {
   const lines = [...PRELUDE, `openwrite "${out}`, `setwrite "${out}`];
   let chunk: string[] = [];
@@ -185,29 +202,87 @@ function driver(src: string, out: string): string {
   return lines.join("\n");
 }
 
-function ucblogo(src: string, id: string): { lines: string[]; timedOut: boolean; detail: string } {
-  const file = `${dir}/${id}.lg`;
-  const out = `${dir}/${id}.out`;
-  writeFileSync(file, driver(src, out));
-  writeFileSync(out, "");
-  const r = spawnSync(command[0]!, [...command.slice(1), file], { cwd: dir, input: "", encoding: "utf8", timeout: 10_000 });
-  const lines = readFileSync(out, "utf8").split("\n");
+interface Run {
+  /** What the case printed, through SETWRITE: compared with ours. */
+  readonly lines: string[];
+  readonly timedOut: boolean;
+  /** UCBLogo's terminal (stdout and stderr): its own messages, such as an error outside any CATCH. */
+  readonly console: string[];
+  readonly detail: string;
+}
+
+/** Terminal output without the banner, prompts and blank lines. */
+function consoleLines(stdout: string | undefined, stderr: string | undefined): string[] {
+  return `${stdout ?? ""}\n${stderr ?? ""}`
+    .split("\n")
+    .map((l) => l.replace(/^(?:[?>] )+/, "").trimEnd())
+    .filter((l) => l !== "" && !/^Welcome to Berkeley Logo/i.test(l));
+}
+
+/**
+ * Runs a case's driver under UCBLogo: as a file named on the command line
+ * (the comparison), or typed on its standard input (the diagnostic rerun of
+ * a case that timed out: at a prompt, an error outside any CATCH is printed
+ * and the next line read, where loading a file would stop at it).
+ */
+function ucblogo(src: string, id: string, viaStdin = false, timeout = 10_000): Run {
+  const text = driver(src, `${id}.out`);
+  writeFileSync(`${dir}/${id}.lg`, text);
+  writeFileSync(`${dir}/${id}.out`, "");
+  const args = viaStdin ? command.slice(1) : [...command.slice(1), `${id}.lg`];
+  const r = spawnSync(command[0]!, args, { cwd: dir, input: viaStdin ? text : "", encoding: "utf8", timeout });
+  const lines = readFileSync(`${dir}/${id}.out`, "utf8").split("\n");
   if (lines.at(-1) === "") lines.pop();
-  return { lines, timedOut: r.error !== undefined, detail: r.error ? String(r.error) : (r.stderr ?? "").trim().split("\n").slice(-2).join(" | ") };
+  return { lines, timedOut: r.error !== undefined, console: consoleLines(r.stdout, r.stderr), detail: r.error ? String(r.error) : "" };
+}
+
+/** Our transcript of a source, as the tests make it, without the "~" lines. */
+function oursOf(src: string): string[] {
+  const events = new EventQueue();
+  const vm = new Interpreter({ events, maxQueue: Infinity, bye: () => {} });
+  for (const line of src.split("\n")) {
+    vm.submitLine(line);
+    while (vm.step(Infinity) !== "idle") {
+      // unlimited time and queue: one call finishes
+    }
+  }
+  const mark = { out: "", error: "! ", info: "~ ", echo: "| " } as const;
+  return events.drain().flatMap((e) => (e.t === "print" && e.kind !== "info" ? [mark[e.kind] + e.text] : []));
 }
 
 const ours = (expected: readonly string[]): string[] => expected.filter((l) => !l.startsWith("~ "));
 /** "I don't know how  to" (UCBLogo's) and ours compare equal. */
-const normal = (lines: readonly string[]): string => JSON.stringify(lines.map((l) => (l.startsWith("!") ? l.replace(/ {2,}/g, " ") : l)));
+const normalLine = (l: string): string => (l.startsWith("!") ? l.replace(/ {2,}/g, " ") : l);
+const normal = (lines: readonly string[]): string => JSON.stringify(lines.map(normalLine));
 /** A report line, cut short: a deep list can print as megabytes of brackets. */
 const brief = (v: unknown): string => {
   const s = JSON.stringify(v);
   return s.length > 300 ? `${s.slice(0, 300)}... (${s.length} characters)` : s;
 };
+/** Where two transcripts part, for the report: "line 2: ours "x", UCBLogo "y"". */
+function firstDifference(a: readonly string[], b: readonly string[]): string {
+  let i = 0;
+  while (i < a.length && i < b.length && normalLine(a[i]!) === normalLine(b[i]!)) i++;
+  const at = (l: string | undefined): string => (l === undefined ? "(nothing)" : brief(l));
+  return `line ${i + 1}: ours ${at(a[i])}, UCBLogo ${at(b[i])}`;
+}
 
 const corpusPath = process.argv[2];
-if (!corpusPath) throw new Error("usage: node conformance.js corpus.json");
+if (!corpusPath) throw new Error("usage: node conformance.js corpus.json [probes.logo]");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as Case[];
+const probesPath = process.argv[3];
+/** CONFORMANCE_ONLY: a pattern; only cases whose "group: name" match it run (and no timing). */
+const only = process.env.CONFORMANCE_ONLY ? new RegExp(process.env.CONFORMANCE_ONLY, "i") : null;
+/** CONFORMANCE_REPORT: a directory for report.json and the drivers of every case not the same. */
+const reportDir = process.env.CONFORMANCE_REPORT;
+if (reportDir) mkdirSync(reportDir, { recursive: true });
+const report: Record<string, unknown>[] = [];
+/** Records a case for report.json, with a copy of its driver to run by hand (`ucblogo c12.lg`). */
+function keep(entry: Record<string, unknown>, ...ids: string[]): void {
+  report.push({ ...entry, drivers: ids.map((id) => `${id}.lg`) });
+  if (reportDir) for (const id of ids) writeFileSync(`${reportDir}/${id}.lg`, readFileSync(`${dir}/${id}.lg`, "utf8"));
+}
+const indent = (lines: readonly string[]): string => lines.map((l) => `\n            ${brief(l)}`).join("") || " (nothing)";
 
 let same = 0;
 let skipped = 0;
@@ -218,28 +293,43 @@ const nowSame: string[] = [];
 let n = 0;
 const probe = ucblogo('print "ready', "probe");
 if (probe.lines[0] !== "ready") {
-  console.log(`conformance: couldn't run UCBLogo (${command.join(" ")}): ${probe.detail || "no output"}`);
+  console.log(`conformance: couldn't run UCBLogo (${command.join(" ")}): ${probe.detail || probe.console.slice(-2).join(" | ") || "no output"}`);
   process.exitCode = 1;
 } else {
   for (const c of corpus) {
     const key = `${c.group}: ${c.name}`;
+    if (only && !only.test(key)) continue;
     if (SKIP.test(c.src) || SCREEN.has(key)) {
       skipped++;
       continue;
     }
+    const id = `c${n++}`;
     const want = ours(c.expected);
-    const got = ucblogo(c.src, `c${n++}`);
+    const got = ucblogo(c.src, id);
     const match = !got.timedOut && normal(got.lines) === normal(want);
     const reason = ACCEPTED.get(key);
     if (match) {
       same++;
       if (reason !== undefined) nowSame.push(key);
-    } else if (got.timedOut) {
-      timedOut.push(`TIMED OUT ${key}${reason ? ` (accepted: ${reason})` : ""}\n  source    ${brief(c.src)}\n  UCBLogo   ${brief(got.lines)} before ${got.detail}`);
+      continue;
+    }
+    if (got.timedOut) {
+      const again = ucblogo(c.src, `${id}-stdin`, true, 5_000);
+      timedOut.push(
+        `TIMED OUT ${key}${reason ? ` (accepted: ${reason})` : ""}  [${id}.lg]\n  source    ${brief(c.src)}\n  ours      ${brief(want)}` +
+          `\n  UCBLogo   ${brief(got.lines)} before ${got.detail}\n  console  ${indent(got.console.slice(-6))}` +
+          `\n  typed in  ${again.timedOut ? "(timed out too) " : ""}${brief(again.lines)}\n  console  ${indent(again.console.slice(-6))}`,
+      );
+      keep({ status: "timed out", key, src: c.src, ours: want, ucblogo: got.lines, console: got.console, typedIn: { lines: again.lines, console: again.console, timedOut: again.timedOut }, accepted: reason }, id, `${id}-stdin`);
     } else if (reason !== undefined) {
       accepted++;
+      keep({ status: "accepted", key, src: c.src, ours: want, ucblogo: got.lines, console: got.console, accepted: reason }, id);
     } else {
-      differ.push(`DIFFERS ${key}\n  source    ${brief(c.src)}\n  ours      ${brief(want)}\n  UCBLogo   ${brief(got.lines)}`);
+      differ.push(
+        `DIFFERS ${key}  [${id}.lg]\n  source    ${brief(c.src)}\n  ours      ${brief(want)}\n  UCBLogo   ${brief(got.lines)}\n  first     ${firstDifference(want, got.lines)}` +
+          (got.console.length > 0 ? `\n  console  ${indent(got.console.slice(-6))}` : ""),
+      );
+      keep({ status: "differs", key, src: c.src, ours: want, ucblogo: got.lines, console: got.console }, id);
     }
   }
   for (const d of differ) console.log(d);
@@ -249,9 +339,35 @@ if (probe.lines[0] !== "ready") {
     `conformance: ${same} same as UCBLogo, ${differ.length} differ, ${accepted} accepted differences, ${timedOut.length} timed out, ${skipped} skipped`,
   );
 
+  // Probes (test/conformance-probes.logo): questions for UCBLogo, not
+  // tests. Each runs under both and is printed side by side, never failing
+  // the run; once answered, a probe becomes a test case or an entry in
+  // LOGO-DEVIATIONS.md, and leaves the file.
+  if (probesPath) {
+    const blocks = readFileSync(probesPath, "utf8").split(/^;;; /m).slice(1);
+    for (const block of blocks) {
+      const [title, ...body] = block.split("\n");
+      const src = body.join("\n").trim();
+      if (src === "" || (only && !only.test(`probe: ${title}`))) continue;
+      const id = `p${n++}`;
+      const mine = oursOf(src);
+      const theirs = ucblogo(src, id);
+      const verdict = theirs.timedOut ? "timed out" : normal(mine) === normal(theirs.lines) ? "same" : "differs";
+      console.log(
+        `PROBE ${title!.trim()}: ${verdict}  [${id}.lg]\n  source    ${brief(src)}\n  ours      ${brief(mine)}\n  UCBLogo   ${brief(theirs.lines)}` +
+          (theirs.console.length > 0 ? `\n  console  ${indent(theirs.console.slice(-6))}` : ""),
+      );
+      keep({ status: `probe, ${verdict}`, key: `probe: ${title!.trim()}`, src, ours: mine, ucblogo: theirs.lines, console: theirs.console }, id);
+    }
+  }
+  if (reportDir) {
+    writeFileSync(`${reportDir}/report.json`, `${JSON.stringify(report, null, 2)}\n`);
+    console.log(`conformance: report.json and drivers in ${reportDir}`);
+  }
+
   // Timing: the same programs under both, on this machine. UCBLogo has no
   // clock, so it's timed from outside: a run with the work less one without.
-  const benches: readonly (readonly [name: string, setup: string, run: string])[] = [
+  const benches: readonly (readonly [name: string, setup: string, run: string])[] = only ? [] : [
     ["fib 20", "to fib :n\nif :n < 2 [output :n]\noutput (fib :n - 1) + (fib :n - 2)\nend", "ignore fib 20"],
     ["ackermann 2 150", "to ack :m :n\nif :m = 0 [output :n + 1]\nif :n = 0 [output ack :m - 1 1]\noutput ack :m - 1 ack :m :n - 1\nend", "ignore ack 2 150"],
     ["tail-loop 100000", 'to countdown :n\nif :n = 0 [output "done]\noutput countdown :n - 1\nend', "ignore countdown 100000"],
@@ -262,7 +378,7 @@ if (probe.lines[0] !== "ready") {
     ucblogo(src, id);
     return performance.now() - t0;
   };
-  console.log("timing (fastest of 3, ms):  ours  UCBLogo");
+  if (benches.length > 0) console.log("timing (fastest of 3, ms):  ours  UCBLogo");
   for (const [name, setup, run] of benches) {
     const base = Math.min(...[0, 1, 2].map((i) => wall(setup, `b${n}-base${i}`)));
     const full = Math.min(...[0, 1, 2].map((i) => wall(`${setup}\n${run}`, `b${n}-full${i}`)));

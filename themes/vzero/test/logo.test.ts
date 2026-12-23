@@ -505,8 +505,10 @@ const phase2: readonly (readonly [string, string, readonly string[]])[] = [
   // make conformance runs each line in its own CATCH, which UCBLogo's TEST
   // doesn't outlive; these keep TEST and IFTRUE on one line, to compare.
   ["test and iftrue on one line", 'test 3 > 2 iftrue [print "yes] iffalse [print "no]', ["yes"]],
-  // UCBLogo printed no error for fd50 (make conformance): did it move?
-  ["fd50 probe", "fd50\nshow ycor", ["! I don't know how to fd50", "0"]],
+  // As UCBLogo (make conformance): an unknown name ending in digits is a call with a number.
+  ["fd50 is fd 50", "fd50\nshow ycor\nrt90 show heading", ["50", "90"]],
+  ["fd50 of your own comes first", 'to fd50\nprint "mine\nend\nfd50\nshow ycor', ["~ fd50 defined", "mine", "0"]],
+  ["digits after an unknown name", "foo50", ["! I don't know how to foo50"]],
   ["iftrue needs a test", "iftrue [print 1]", ["! iftrue without TEST"]],
 
   // Catch, throw, error

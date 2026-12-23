@@ -36,3 +36,5 @@ pipelines:
         # if GitHub Pages is unavailable.
         artifacts:
           - public/**
+          # make conformance's report.json and the drivers of differing cases.
+          - conformance-report/**
