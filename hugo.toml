@@ -69,7 +69,7 @@ theme = "vzero"
 [params]
     author = "Jonathan Goldfarb, Ph.D."
     # Fallback for pages without a `description:`; keep in step with content/_index.md.
-    defaultDescription = "Jonathan Goldfarb, Ph.D.: technical program management and systems analysis, from engineering to product. Open to full-time and contract roles."
+    defaultDescription = "Jonathan Goldfarb, Ph.D.: software architect and engineering leader for data and AI systems in regulated industries, from healthcare SaaS to production machine learning."
     # mainSections = ["blog"]
 
     # Link-preview image for pages without an `images:` front-matter entry;
@@ -92,7 +92,7 @@ theme = "vzero"
     # Shown in two places: the contact page's side box (heading overridden to
     # "Availability" in i18n/en.yaml) and the footer's "Contact" column, which
     # also holds the "Go to contact page" button. Removing this hides both.
-    address = """<p><strong>Open to full-time and contract roles.</strong></p>
+    address = """<p><strong>Always glad to talk through hard problems.</strong></p>
         <p><a href='mailto:jgoldfar@gmail.com'>jgoldfar@gmail.com</a>
         <br /><a href='tel:+1-321-750-5322'>(321) 750-5322</a>
         <br /><a href='https://www.linkedin.com/in/jonathan-goldfarb/'>LinkedIn</a></p>"""
@@ -183,8 +183,8 @@ theme = "vzero"
 # redirect, lets the theme highlight the current page's menu item, and
 # `make check-links` rejects directory links without one.
 [[menu.main]]
-    name = "Working with Me"
-    weight = 1
+    name = "Consulting"
+    weight = 2
     url  = "/about/services/"
 
 # [[menu.main]]

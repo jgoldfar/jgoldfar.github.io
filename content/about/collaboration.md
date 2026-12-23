@@ -10,5 +10,4 @@ In a rapidly changing environment, the only way to successfully adapt is to acce
 For many projects, technology is actually a small but critical component in the processes producing good outcomes; in my experience, a focus on actively listening to stakeholders and domain experts provides a basis for strategic discussions around adapting to changing conditions and progressing towards long-term goals.
 By engaging with the challenges faced by your people, I develop a detailed understanding of the opportunities for optimization and transformation to create sustainable, impactful growth.
 
-If you are in the market for an IT professional, or even just curious about the solution to a specific technical problem, I would love to sit down and chat.
-We can discuss your overall IT strategy, or assess a specific component to identify areas of improvement or troubleshoot an issue. [Learn more about my services]({{< relref "/about/services.md" >}}) and [reach out today!]({{< relref "/contact.md" >}})
+If you are working through a hard technical problem, or just want to compare notes, I would be glad to [talk]({{< relref "/contact.md" >}}).

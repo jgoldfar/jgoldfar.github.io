@@ -10,6 +10,4 @@ As Jobs observes, there is more to innovation than just [collaboration]({{<relre
 
 I engage with organizations and teams to coordinate open sharing of relevant information, advocate for critical needs, risks, \& opportunities, and build out capabilities with today's technologies to create robust solutions. I believe that the proper application of technology can provide strategic business advantages, improve the bottom line, and help you stay ahead of the competition.
 
-If you are reading this, you may be curious about what I can do for you or your team; I am always looking for challenging problems and people to discuss them with.
-[Find out more about my services]({{<relref "services.md" >}}).
-If you have a project you need pushed to completion, or an initiative you are planning, [let's connect!]({{< relref "/contact.md" >}})
+I am always looking for challenging problems and people to discuss them with; [let's connect]({{< relref "/contact.md" >}}).

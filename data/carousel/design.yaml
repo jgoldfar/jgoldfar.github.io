@@ -1,10 +1,10 @@
 weight: 3
-title: "Systems Analyst"
+title: "Engineering Leader"
 description: >
   <ul class="list-style-none">
-    <li>Technology Strategy and Exploration</li>
-    <li>Failure & Critical Risk Assessment</li>
-    <li>Use-case and Requirements Analysis</li>
-    <li>Prototyping & Experimentation</li>
+    <li>Technology Strategy and Roadmaps</li>
+    <li>Technical Due Diligence and Risk Assessment</li>
+    <li>Requirements Discovery with Stakeholders</li>
+    <li>Mentoring and Engineering Practices</li>
   </ul>
 image: "img/carousel/undraw-scrum_board.svg"

@@ -1,10 +1,10 @@
 weight: 1
-title: "Technical Program Manager"
+title: "Software Architect"
 description: >
   <ul class="list-style-none">
-     <li>Product Development and Positioning</li>
-     <li>UI/UX & Backend Engineering</li>
-     <li>Infrastructure Architecture</li>
-     <li>User-Focused Technical Writing</li>
+     <li>Multi-tenant SaaS and Data Platforms</li>
+     <li>Production AI/ML and LLM Integration</li>
+     <li>Cloud Infrastructure and Zero-Downtime Migrations</li>
+     <li>HIPAA-Regulated Systems</li>
    </ul>
 image: "img/carousel/undraw-taking_notes.svg"
