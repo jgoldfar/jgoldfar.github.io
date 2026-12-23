@@ -502,6 +502,11 @@ const phase2: readonly (readonly [string, string, readonly string[]])[] = [
   ["cond outputs", 'make "x 5\nprint cond [[[:x < 0] "neg] [[:x = 0] "zero] [else "pos]]', ["pos"]],
   ["cond runs commands", 'cond [[[1 = 1] print "yes] [else print "no]]', ["yes"]],
   ["test and iftrue", 'test 3 > 2\niftrue [print "yes]\niffalse [print "no]', ["yes"]],
+  // make conformance runs each line in its own CATCH, which UCBLogo's TEST
+  // doesn't outlive; these keep TEST and IFTRUE on one line, to compare.
+  ["test and iftrue on one line", 'test 3 > 2 iftrue [print "yes] iffalse [print "no]', ["yes"]],
+  // UCBLogo printed no error for fd50 (make conformance): did it move?
+  ["fd50 probe", "fd50\nshow ycor", ["! I don't know how to fd50", "0"]],
   ["iftrue needs a test", "iftrue [print 1]", ["! iftrue without TEST"]],
 
   // Catch, throw, error
@@ -745,13 +750,13 @@ const lists: readonly (readonly [string, string, readonly string[]])[] = [
   ["fput onto a butfirst", 'make "a [1 2 3]\nmake "b fput "z bf :a\nshow (list :a :b)', ["[[1 2 3] [z 2 3]]"]],
   ["push shares the list", 'make "s [1]\nmake "t :s\npush "s 2\npush "t 3\nshow (list :s :t)', ["[[2 1] [3 1]]"]],
   ["member is the tail", 'show member "c [a b c d]\nshow member "x [a b]', ["[c d]", "[]"]],
-  ["remdup keeps the rightmost", "show remdup [1 a A 1.0 [x] [x] b]", ["[A 1.0 [x] b]"]],
-  // UCBLogo's remdup kept both 1 and 1.0 (make conformance): these probe
-  // which comparison it uses for numerals in a list, before changing ours.
+  ["remdup keeps the rightmost", "show remdup [1 a A 1.0 [x] [x] b]", ["[1 A 1.0 [x] b]"]],
+  // Words compare by text unless one is a number (UCBLogo, from make
+  // conformance): a list's members are words, a typed numeral a number.
   [
     "numerals compared",
     'print 1 = 1.0\nprint equalp "1 "1.0\nprint memberp "1.0 [1]\nprint memberp 1 [1.0]\nshow remdup [1 1.0]',
-    ["true", "true", "true", "true", "[1.0]"],
+    ["true", "false", "false", "true", "[1 1.0]"],
   ],
   ["remdup of a word", 'print remdup "abBa', ["Ba"]],
   ["butlast and lput", "show butlast [1 2 3]\nshow lput 4 [1 2 3]\nshow butlast [1]", ["[1 2]", "[1 2 3 4]", "[]"]],

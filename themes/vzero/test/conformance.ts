@@ -59,6 +59,13 @@ const SCREEN = new Set([
   "cases: scrunch moves the edge",
   "graphics: wrap at the left edge",
   "graphics: wrap at the bottom",
+  // Not the screen, but likewise the harness's doing, not a difference:
+  // UCBLogo's TEST doesn't outlive the CATCH each line runs in (the "on
+  // one line" case compares TEST itself), and its BURIED lists the
+  // harness's names and its own system variables.
+  "phase2: test and iftrue",
+  "jslogoCases: iftrue outputs",
+  "workspace: bury",
 ]);
 
 const LIBRARY = "UCBLogo's error comes from inside its library procedure (ours is a primitive)";
@@ -105,7 +112,8 @@ const ACCEPTED = new Map<string, string>([
   ["phase5: mdsetitem refuses a cycle", LIBRARY],
   ["macros: map refuses an array", LIBRARY],
   ["phase5: runparse unary minus", "UCBLogo writes 0 -- :x"],
-  ["hardening: redefined with more inputs", "UCBLogo keeps the inputs it counted when the line was first read"],
+  ["cases: redefinition with fewer inputs reparses callers", "UCBLogo doesn't say which procedure the value was left in"],
+  ["hardening: redefined with more inputs","UCBLogo keeps the inputs it counted when the line was first read"],
   ["hardening: redefined with fewer inputs", "UCBLogo keeps the inputs it counted when the line was first read"],
   ["macros: .macro inside a line", "we refuse the line before running any of it"],
   ["jslogoCases: form rounds and pads", "TYPE's output ends with the typed line, at the console"],
@@ -158,11 +166,14 @@ function driver(src: string, out: string): string {
     } else if (text.trim() !== "") {
       // On lines of their own, so a comment can't swallow the bracket. The
       // flag is set only if the line finished, so an error the case caught
-      // itself stays for its own ERROR.
+      // itself stays for its own ERROR. The line is RUN as a list of its
+      // own: in a list, line breaks are only spaces, so `print sum 1` would
+      // otherwise take the MAKE after it as its missing input.
       lines.push(
         'make "conformance.ok "false',
-        'catch "error [',
+        'catch "error [run [',
         text,
+        "]",
         'make "conformance.ok "true',
         "]",
         "if not :conformance.ok [conformance.report]",

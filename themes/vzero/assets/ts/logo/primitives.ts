@@ -95,8 +95,12 @@ const deg = (rad: number): number => (rad * 180) / Math.PI;
 const lower = (s: string): string => s.toLowerCase();
 
 /**
- * EQUALP: numbers by value, words ignoring case, lists element by element,
- * arrays only to themselves.
+ * EQUALP: lists element by element, arrays only to themselves, and words
+ * as UCBLogo compares them (make conformance): by value if either is a
+ * number (one computed, or typed as a numeral in an instruction), else by
+ * their text ignoring case. So `1 = 1.0` and `memberp 1 [1.0]` are true,
+ * but `equalp "1 "1.0` and `memberp "1.0 [1]` are false: words in a list
+ * are words until something does arithmetic with them.
  */
 export function equal(a: Datum, b: Datum): boolean {
   if (a === b) return true; // the same word, list or array
@@ -106,9 +110,11 @@ export function equal(a: Datum, b: Datum): boolean {
     for (let i = 0; i < a.length; i++) if (!equal(a.at(i)!, b.at(i)!)) return false;
     return true;
   }
-  const na = toNumber(a);
-  const nb = toNumber(b);
-  if (na !== undefined && nb !== undefined) return na === nb;
+  if (typeof a === "number" || typeof b === "number") {
+    const na = toNumber(a);
+    const nb = toNumber(b);
+    if (na !== undefined && nb !== undefined) return na === nb;
+  }
   return lower(wordText(a)) === lower(wordText(b));
 }
 
@@ -622,17 +628,24 @@ fn(
  * are O(n); lists and arrays are compared with EQUALP against the lists
  * and arrays (and NaN, equal to nothing) kept so far.
  */
+/** REMDUP, by EQUALP's rules (see equal), without comparing every pair of words. */
 function remdup<T extends Datum>(xs: readonly T[]): T[] {
-  const words = new Set<string>();
+  const texts = new Set<string>(); // words kept, lowercase
+  const wordValues = new Set<number>(); // the values of numeric words kept
+  const numbers = new Set<number>(); // numbers kept
   const others: Datum[] = [];
   const kept: T[] = [];
   for (let i = xs.length - 1; i >= 0; i--) {
     const x = xs[i]!;
-    const k = isWord(x) ? toNumber(x) : undefined;
-    if (isWord(x) && !Number.isNaN(k)) {
-      const key = k !== undefined ? `n${k}` : `w${lower(wordText(x))}`;
-      if (words.has(key)) continue;
-      words.add(key);
+    if (typeof x === "number" && !Number.isNaN(x)) {
+      if (numbers.has(x) || wordValues.has(x)) continue;
+      numbers.add(x);
+    } else if (typeof x === "string") {
+      const text = lower(x);
+      const v = toNumber(x);
+      if (texts.has(text) || (v !== undefined && numbers.has(v))) continue;
+      texts.add(text);
+      if (v !== undefined) wordValues.add(v);
     } else {
       if (others.some((y) => equal(x, y))) continue;
       others.push(x);

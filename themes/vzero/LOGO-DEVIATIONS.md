@@ -68,15 +68,13 @@ step.
 | `po` prints a procedure as PRINT would | Deliberate | Comments and bars aren't kept; UCBLogo keeps the typed text. |
 | `help "procedures` shows the topic, not the command | Deliberate | |
 | Clearer errors for some mistakes | Deliberate | `print 3 +` is "not enough inputs to +" (UCBLogo: "+ doesn't like [] as input"); `(3 4)` is "too much inside ()'s" (UCBLogo: "I don't know how to 3"); `sqrt -1` is an error (UCBLogo prints `-nan`); `?` and `#` outside a template are errors (UCBLogo: "? doesn't like 1 as input", and -1); `show run []` and `show if "false [1]` are "run didn't output to show" (UCBLogo: "Macro returned [] instead of a list"). |
-| A procedure redefined in the middle of a line takes its new inputs at once | Deliberate | UCBLogo goes on with the inputs it counted when it first read the line. |
+| A procedure redefined in the middle of a line takes its new inputs at once | Deliberate | UCBLogo goes on with the inputs it counted when it first read the line. When a caller's line is read again after a redefinition and leaves a value over, we say which procedure it was in ("You don't say what to do with 5 in g"); UCBLogo doesn't. |
 | TO or .MACRO inside a line is refused before the line runs | Deliberate | UCBLogo runs the line up to them first. |
 | TYPE's output ends when the typed line does | Deliberate | The console's next prompt starts a line. In UCBLogo `type 1` then `type 2` print `12`. |
 | PO and PONS write `make` and `pprop`, variables in the order made | Deliberate | UCBLogo writes `Make` and `Pprop`, in its hash table's order. |
-| `fd50` is "I don't know how to fd50" | Unconfirmed | UCBLogo printed no error in the conformance run; to look into. |
-| REMDUP and MEMBERP compare numerals as numbers (`1` and `1.0` are the same) | Unconfirmed | UCBLogo's REMDUP kept both `1` and `1.0`; the "numerals compared" test case asks which comparison it uses. |
+| `fd50` is "I don't know how to fd50" | Unconfirmed | UCBLogo printed no error in two conformance runs; the "fd50 probe" case asks whether it moved the turtle. |
+| TEST's result lasts from one top-level line to the next | Unconfirmed | Under `make conformance` UCBLogo's doesn't outlive the CATCH each line runs in, so only the "on one line" case is compared; at UCBLogo's own prompt it may last. |
 | `.macro`: "Macro returned nothing instead of a list" | Unconfirmed | The wording when a macro outputs nothing. |
-| The message in ERROR's list is a word | Unconfirmed | UCBLogo may give a list. |
-| "too many inputs to" for APPLY | Unconfirmed | |
 | `{}` literals in a procedure are shared between runs | Unconfirmed | As in UCBLogo, we believe. |
 | Lists built by primitives lose bar and backslash marks | Unconfirmed | So a word like `"\|(a)\|` built with WORD is split again when run. |
 | AND and OR don't short-circuit, and refuse lists | Unconfirmed | UCBLogo 6 may run list inputs left to right, stopping early. |
