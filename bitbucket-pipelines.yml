@@ -12,7 +12,7 @@ pipelines:
           # build itself doesn't need them).
           # ucblogo, xvfb, xauth: `make conformance`, report-only below (UCBLogo
           # is graphical, so it runs under a virtual X display).
-          - apt-get -qq update && apt-get -qq -y install build-essential curl inkscape imagemagick git nodejs npm ucblogo xvfb xauth
+          - export DEBIAN_FRONTEND=noninteractive && apt-get -qq update && apt-get -qq -y install --no-install-recommends build-essential curl inkscape imagemagick git nodejs npm ucblogo xvfb xauth
           - make hugo-env
           - make typecheck
           - make test
