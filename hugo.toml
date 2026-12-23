@@ -83,7 +83,7 @@ theme = "vzero"
 
     # https://en.wikiquote.org/wiki/Voltaire
     # Whatever you do, crush the despicable [superstition], and love those who love you.
-    about_us = "<p>Quoi que vous fassiez, écrasez l'infâme, et aimez qui vous aime. - Voltaire</p><p>Always open to challenging new problems.</p>"
+    about_us = "<p>Quoi que vous fassiez, écrasez l'infâme, et aimez qui vous aime. - Voltaire</p>"
     copyright = "Copyright © 2018–present, Jonathan Goldfarb; all rights reserved."
 
     # Under static/; its alt text is the site title. Generated from
@@ -92,7 +92,7 @@ theme = "vzero"
     # Shown in two places: the contact page's side box (heading overridden to
     # "Availability" in i18n/en.yaml) and the footer's "Contact" column, which
     # also holds the "Go to contact page" button. Removing this hides both.
-    address = """<p><strong>Always glad to talk through hard problems.</strong></p>
+    address = """<p><strong>Always open to challenging new problems.</strong></p>
         <p><a href='mailto:jgoldfar@gmail.com'>jgoldfar@gmail.com</a>
         <br /><a href='tel:+1-321-750-5322'>(321) 750-5322</a>
         <br /><a href='https://www.linkedin.com/in/jonathan-goldfarb/'>LinkedIn</a></p>"""
@@ -182,10 +182,13 @@ theme = "vzero"
 # Menu links. Use the page's exact URL, with trailing slash: it avoids a
 # redirect, lets the theme highlight the current page's menu item, and
 # `make check-links` rejects directory links without one.
-[[menu.main]]
-    name = "Consulting"
-    weight = 2
-    url  = "/about/services/"
+# Consulting: the page stays at /about/services/ (old links still resolve)
+# but is unlisted until the practice site is live; then link it from that
+# page and restore this entry.
+# [[menu.main]]
+#     name = "Consulting"
+#     weight = 2
+#     url  = "/about/services/"
 
 # [[menu.main]]
 #     name = "Blog"
