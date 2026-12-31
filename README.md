@@ -195,6 +195,20 @@ Plan: forward mail now, add sending later.
 
 `jgoldfar.com` has no email and uses the spoofing-block records.
 
+Live since 2026-12-30: `hello@jonathangoldfarb.com` forwards to Gmail.
+
+**If mail doesn't arrive:**
+- Test from an account other than the Gmail destination. Gmail hides
+  forwarded copies of mail you sent yourself.
+- Check Email → Email Routing → Activity log; it can lag a few minutes.
+- A bounce reading `550 5.1.1 Address does not exist.` followed by a short
+  ID comes from Cloudflare: no **active** rule matches the address. Rules and
+  the catch-all each have their own on/off switch and can be created
+  disabled. Also check that you're in the right domain in the dashboard and
+  that the destination shows *Verified*.
+- SPF and DMARC don't affect receiving. If the MX records resolve, look at
+  the routing rules first.
+
 #### Verifying
 
 ```sh
