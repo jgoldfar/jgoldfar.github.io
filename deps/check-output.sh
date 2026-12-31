@@ -86,7 +86,7 @@ done < <(grep -rlF 'ZgotmplZ' "$dir")
 while IFS= read -r f; do
 	urls=$(grep -oE '<(script|link)[^>]* (src|href)="?(https?:)?//[^" >]+' "$f" |
 		grep -oE '(https?:)?//[^" >]+$' |
-		grep -vE '^(https?:)?//(www\.googletagmanager\.com|jgoldfar\.github\.io)/')
+		grep -vE '^(https?:)?//(www\.googletagmanager\.com|jonathangoldfarb\.com)/')
 	[ -n "$urls" ] && fail "third-party resource in $f (update content/about/privacy.md if intended): $(echo $urls)"
 done < <(find "$dir" -name '*.html' -print)
 

@@ -1,4 +1,8 @@
-baseURL = "https://jgoldfar.github.io"
+# Custom domain, set in the repo's Settings → Pages (Actions deploys ignore a
+# CNAME file). jgoldfar.github.io and jgoldfar.com redirect here: GitHub
+# redirects the former, a Cloudflare redirect rule the latter. To change the
+# domain, see README.md "Hosting and Domains" (other files name it too).
+baseURL = "https://jonathangoldfarb.com/"
 locale = "en-US"
 # Site language. Available translations in the theme's `/i18n` directory.
 defaultContentLanguage = "en"

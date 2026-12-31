@@ -94,7 +94,7 @@ jobs:
         with:
           path: ./public
   deploy:
-    name: Deploy https://jgoldfar.github.io
+    name: Deploy https://jonathangoldfarb.com
     needs: build
     runs-on: ubuntu-24.04
     permissions:
