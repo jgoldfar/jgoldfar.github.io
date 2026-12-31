@@ -104,6 +104,38 @@ $(HTMLTEST): | bin/${HTMLTEST_TARBALL}
 .PRECIOUS: ${HTMLTEST}
 endif
 
+### DNSControl: DNS as code (see "DNS" below and deps/dnsconfig.js)
+# https://github.com/DNSControl/dnscontrol. A checksum-verified release
+# binary on both platforms (the macOS build is universal), unlike Hugo and
+# htmltest: its Go module needs a newer Go than a typical local install.
+DNSCONTROL:=bin/dnscontrol
+DNSCONTROL_VERSION:=5.13.0
+DNSCONTROL_RELEASE_URL:=https://github.com/DNSControl/dnscontrol/releases/download/v${DNSCONTROL_VERSION}
+DNSCONTROL_CHECKSUMS:=dnscontrol_${DNSCONTROL_VERSION}_checksums.txt
+ifeq (${UNAME},Darwin)
+DNSCONTROL_TARBALL:=dnscontrol_${DNSCONTROL_VERSION}_darwin_all.tar.gz
+SHA256SUM:=shasum -a 256
+endif
+ifeq (${UNAME},Linux)
+DNSCONTROL_TARBALL:=dnscontrol_${DNSCONTROL_VERSION}_linux_amd64.tar.gz
+SHA256SUM:=sha256sum
+endif
+
+# Same verification as the Hugo tarball above. The release's checksum file
+# is named checksums.txt; it is saved under a versioned name.
+bin/${DNSCONTROL_TARBALL}:
+	mkdir -p $(dir $@)
+	curl -fsSL ${DNSCONTROL_RELEASE_URL}/${DNSCONTROL_TARBALL} -o $@
+	curl -fsSL ${DNSCONTROL_RELEASE_URL}/checksums.txt -o bin/${DNSCONTROL_CHECKSUMS}
+	cd bin && grep ' ${DNSCONTROL_TARBALL}$$' ${DNSCONTROL_CHECKSUMS} | $(SHA256SUM) --check - \
+		|| { $(RM) ${DNSCONTROL_TARBALL}; exit 1; }
+.PRECIOUS: bin/${DNSCONTROL_TARBALL}
+
+# Extract only the binary, as for htmltest.
+$(DNSCONTROL): | bin/${DNSCONTROL_TARBALL}
+	cd bin && tar xzf ${DNSCONTROL_TARBALL} dnscontrol
+.PRECIOUS: ${DNSCONTROL}
+
 .PHONY: hugo-env
 hugo-env: $(HUGO)
 	$(HUGO) --help
@@ -392,11 +424,76 @@ report-external-links: $(HTMLTEST) ## Report broken external links (network; war
 .PHONY: report-external-links
 
 report-staleness: ## Report pinned tool versions behind their latest release (network; never fails)
-	bash deps/report-staleness.sh $(HUGO_VERSION) $(HTMLTEST_VERSION)
+	bash deps/report-staleness.sh $(HUGO_VERSION) $(HTMLTEST_VERSION) $(DNSCONTROL_VERSION)
 .PHONY: report-staleness
 
-clean: ## Remove public/, the downloaded Hugo and htmltest binaries, and the theme's node_modules/
+### DNS
+# Both domains' DNS is declared in deps/dnsconfig.js (its header explains the
+# workflow). GitHub Actions runs dns-check on every push and dns-drift daily
+# (.github/workflows/dns.yml). Bitbucket doesn't: it's the build fallback,
+# and one place holds the Cloudflare token.
+#
+# Targets that talk to Cloudflare need CLOUDFLARE_API_TOKEN in the
+# environment (deps/dns-creds.json reads it). Use two tokens, both scoped to
+# the two zones (Cloudflare → My Profile → API Tokens → Create Token):
+# - read-only, for dns-preview and dns-import, and the DNS workflow's
+#   CLOUDFLARE_API_TOKEN secret: Zone → Zone → Read, Zone → DNS → Read,
+#   Zone → Single Redirect → Read.
+# - edit, for dns-push only, kept out of CI: the same with DNS and Single
+#   Redirect set to Edit.
+# Pass it for one command without leaving it in your shell history, e.g.
+#   read -rs CLOUDFLARE_API_TOKEN && export CLOUDFLARE_API_TOKEN && make dns-preview
+DNSCONTROL_ARGS:=--config deps/dnsconfig.js
+DNSCONTROL_CREDS:=--creds deps/dns-creds.json
+DNS_ZONES:=jonathangoldfarb.com jgoldfar.com
+
+define require-cloudflare-token
+	@test -n "$${CLOUDFLARE_API_TOKEN:-}" || { echo "Set CLOUDFLARE_API_TOKEN first (see the DNS section of the Makefile)."; exit 1; }
+endef
+
+dns-env: $(DNSCONTROL) ## Install DNSControl (bin/dnscontrol) and print its version
+	$(DNSCONTROL) version
+.PHONY: dns-env
+
+# Offline and deterministic, so it fails the build like `make check`.
+dns-check: $(DNSCONTROL) ## Validate deps/dnsconfig.js and its policy rules (offline; fails on problems)
+	$(DNSCONTROL) check $(DNSCONTROL_ARGS)
+	$(DNSCONTROL) print-ir $(DNSCONTROL_ARGS) --out bin/dns-ir.json
+	bash deps/check-dns-policy.sh bin/dns-ir.json
+.PHONY: dns-check
+
+dns-preview: dns-check ## Compare deps/dnsconfig.js with the live Cloudflare zones (token; fails on drift)
+	$(require-cloudflare-token)
+	$(DNSCONTROL) preview $(DNSCONTROL_ARGS) $(DNSCONTROL_CREDS) --expect-no-changes
+.PHONY: dns-preview
+
+dns-probe: ## Check registry, DNSSEC, mail records, HTTPS, and redirects from outside (network; fails on problems)
+	bash deps/probe-dns.sh
+.PHONY: dns-probe
+
+# What the daily workflow runs. -k (or the workflow's separate steps) runs
+# the probe even when preview finds drift.
+dns-drift: dns-preview dns-probe ## Run dns-preview and dns-probe
+.PHONY: dns-drift
+
+dns-import: $(DNSCONTROL) ## Export the live zones to bin/live-zones.js to compare with deps/dnsconfig.js (token)
+	$(require-cloudflare-token)
+	$(DNSCONTROL) get-zones $(DNSCONTROL_CREDS) --format=js --out=bin/live-zones.js cloudflare $(DNS_ZONES)
+	@echo "Wrote bin/live-zones.js. Compare it with deps/dnsconfig.js; don't commit it."
+.PHONY: dns-import
+
+# Local only. Shows the planned changes and asks before applying them.
+dns-push: dns-check ## Apply deps/dnsconfig.js to Cloudflare after confirming (edit token; never in CI)
+	@test -z "$${CI:-}" || { echo "dns-push doesn't run in CI."; exit 1; }
+	$(require-cloudflare-token)
+	$(DNSCONTROL) preview $(DNSCONTROL_ARGS) $(DNSCONTROL_CREDS)
+	@read -r -p "Apply these changes to Cloudflare? [y/N] " answer && [ "$$answer" = y ]
+	$(DNSCONTROL) push $(DNSCONTROL_ARGS) $(DNSCONTROL_CREDS)
+.PHONY: dns-push
+
+clean: ## Remove public/, the downloaded tool binaries, and the theme's node_modules/
 	$(RM) -r public bin/htmltest-cache bin/htmltest-dependencies-cache $(THEME_DIR)/node_modules
 	$(RM) ${HUGO} bin/LICENSE bin/README.md bin/hugo_*.tar.gz bin/hugo_*_checksums.txt
 	$(RM) ${HTMLTEST} bin/htmltest_*.tar.gz bin/htmltest_*_checksums.txt
+	$(RM) ${DNSCONTROL} bin/dnscontrol_*.tar.gz bin/dnscontrol_*_checksums.txt bin/dns-ir.json bin/live-zones.js
 .PHONY: clean

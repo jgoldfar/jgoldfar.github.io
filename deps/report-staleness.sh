@@ -7,11 +7,13 @@
 # build failure. In GitHub Actions, warnings become annotations and a table
 # is added to the job summary.
 #
-# Usage: deps/report-staleness.sh HUGO_VERSION HTMLTEST_VERSION
+# Usage: deps/report-staleness.sh HUGO_VERSION HTMLTEST_VERSION DNSCONTROL_VERSION
 set -u
 
-hugo_pinned="v${1:?usage: $0 HUGO_VERSION HTMLTEST_VERSION}"
-htmltest_pinned="v${2:?usage: $0 HUGO_VERSION HTMLTEST_VERSION}"
+usage="usage: $0 HUGO_VERSION HTMLTEST_VERSION DNSCONTROL_VERSION"
+hugo_pinned="v${1:?$usage}"
+htmltest_pinned="v${2:?$usage}"
+dnscontrol_pinned="v${3:?$usage}"
 debian_pinned=$(grep -oE 'debian:trixie-[0-9]{8}-slim' bitbucket-pipelines.yml | head -n 1)
 debian_pinned=${debian_pinned#debian:}
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
@@ -55,6 +57,7 @@ report() {
 
 report Hugo Makefile "$hugo_pinned" "$(latest_github_release gohugoio/hugo)"
 report htmltest Makefile "$htmltest_pinned" "$(latest_github_release wjdp/htmltest)"
+report DNSControl Makefile "$dnscontrol_pinned" "$(latest_github_release DNSControl/dnscontrol)"
 report Debian bitbucket-pipelines.yml "${debian_pinned:-?}" "$(latest_debian_trixie_slim)"
 
 exit 0

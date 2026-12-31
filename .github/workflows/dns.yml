@@ -1,0 +1,72 @@
+name: DNS checks
+# DNS for jonathangoldfarb.com and jgoldfar.com is declared in
+# deps/dnsconfig.js; the Makefile's "DNS" section explains the targets.
+# Separate from gh-pages.yml: nothing here gates or triggers a deploy, and
+# this workflow never changes DNS (`make dns-push` is local only).
+on:
+  # Validate deps/dnsconfig.js on every push (offline, no secrets).
+  push:
+  # Drift and outside-in checks, daily. Scheduled runs are disabled after
+  # 60 days without a commit to the repo; re-enable them in the Actions tab.
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  check:
+    name: Validate DNS config and policy
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Install DNSControl
+        run: |
+          make dns-env
+
+      - name: Validate (fails on problems)
+        run: |
+          make dns-check
+
+  # Scheduled and manual runs only. Each step fails the job on problems, and
+  # the probe runs even if preview finds drift.
+  drift:
+    name: DNS drift and outside-in checks
+    if: github.event_name != 'push'
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: read     # probe reads the Pages custom domain and HTTPS settings
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Install DNSControl
+        run: |
+          make dns-env
+
+      # Read-only, zone-scoped token (Makefile, "DNS"). Fails if the live
+      # zones differ from deps/dnsconfig.js.
+      - name: Compare live zones with deps/dnsconfig.js
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          make dns-preview
+
+      - name: Check registry, DNSSEC, mail records, HTTPS, and redirects
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          make dns-probe

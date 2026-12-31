@@ -26,7 +26,7 @@ The site runs on three services, each with one job:
 | Service | Job | Where the setting lives |
 |---|---|---|
 | Namecheap | Registrar: owns and renews the domain names | Namecheap dashboard |
-| Cloudflare (free plan) | DNS for both domains, and the redirect rule for `jgoldfar.com` | Cloudflare dashboard |
+| Cloudflare (free plan) | DNS for both domains, and the redirect rule for `jgoldfar.com` | [`deps/dnsconfig.js`](deps/dnsconfig.js), applied with `make dns-push`; zone settings (DNSSEC, Email Routing) in the Cloudflare dashboard |
 | GitHub Pages | Hosting, plus the HTTPS certificate for `jonathangoldfarb.com` | Repo Settings → Pages; deploys via [`.github/workflows/gh-pages.yml`](.github/workflows/gh-pages.yml) |
 
 Domains:
@@ -39,6 +39,20 @@ Domains:
 
 Both names were registered at Namecheap on 2026-12-30 for one year.
 
+#### DNS as code
+
+The DNS records and the redirect rule are declared in
+[`deps/dnsconfig.js`](deps/dnsconfig.js) and applied with
+[DNSControl](https://docs.dnscontrol.org/). Change them there, not in the
+Cloudflare dashboard. The file's header explains the workflow, and the
+Makefile's "DNS" section explains the API tokens. `make help` lists the
+`dns-*` targets.
+
+[`.github/workflows/dns.yml`](.github/workflows/dns.yml) runs `make dns-check`
+on every push. Daily, it runs `make dns-preview`, which fails if the live
+zones differ from the file, and `make dns-probe`, which checks the registry,
+DNSSEC, mail records, HTTPS, and redirects from outside. It never changes DNS.
+
 #### Files that name the domain
 
 Change all of these together when the primary domain changes:
@@ -47,6 +61,8 @@ Change all of these together when the primary domain changes:
 - `deps/check-output.sh`: the self-domain allowlist in the third-party
   resource check. `make check` fails if it doesn't match `baseURL`.
 - `.github/workflows/gh-pages.yml`: the deploy job's display name.
+- `deps/dnsconfig.js` and `deps/probe-dns.sh` (`PRIMARY`, and the expected
+  redirect targets).
 - This README.
 - In `../curriculum-vitae`:
   - `\resumewebsite` in `preamble.tex` (the header on every resume track)
@@ -70,59 +86,27 @@ custom domain is set in the repo's Pages settings.
    Custom DNS.
 
    Cloudflare copies the registrar's existing records when you add the
-   domain. Remove them, or edit them into the records below:
-   - Namecheap's parking A record at `@` (for example `162.255.119.143`)
-   - the parking CNAME at `www`
-   - any email-forwarding MX records and their SPF TXT
-     (`registrar-servers.com`)
-
-   A leftover parking record splits traffic between the parking page and the
-   site and can block the certificate. A second SPF record makes both
-   invalid. A name can't hold a CNAME alongside other records, so edit the
-   existing `www` CNAME instead of adding a new one.
+   domain: Namecheap's parking A record at `@` (for example
+   `162.255.119.143`), the parking CNAME at `www`, and any email-forwarding
+   MX and SPF records (`registrar-servers.com`). Leave them: `make dns-push`
+   in step 4 deletes every record `deps/dnsconfig.js` doesn't declare.
+   (`make dns-import` shows what Cloudflare copied.) A leftover parking record
+   splits traffic between the parking page and the site, and it can block the
+   certificate.
 3. **Verify the domain with GitHub** so no other account can claim it on
    Pages:
    - In your GitHub profile, open Settings → Pages → Add a domain.
-   - Add the TXT record it shows (`_github-pages-challenge-jgoldfar`) in
-     Cloudflare, then click Verify.
+   - Add the TXT record it shows (`_github-pages-challenge-jgoldfar`) as a
+     `TXT()` line in the domain's block in `deps/dnsconfig.js`, then run
+     `make dns-push` and click Verify.
 
    Verification also covers the domain's immediate subdomains.
-4. **Add the Pages records** in Cloudflare with the proxy **off** (grey cloud,
-   "DNS only"). GitHub needs to reach the site directly to issue its
-   certificate. Each address is its own record with the same name: nine
-   records in total. One record can't hold several addresses. TTL: Auto.
-
-   | Type | Name | Content |
-   |---|---|---|
-   | A | `@` | `185.199.108.153` |
-   | A | `@` | `185.199.109.153` |
-   | A | `@` | `185.199.110.153` |
-   | A | `@` | `185.199.111.153` |
-   | AAAA | `@` | `2606:50c0:8000::153` |
-   | AAAA | `@` | `2606:50c0:8001::153` |
-   | AAAA | `@` | `2606:50c0:8002::153` |
-   | AAAA | `@` | `2606:50c0:8003::153` |
-   | CNAME | `www` | `jgoldfar.github.io` |
-
-   These addresses come from GitHub's
-   [Managing a custom domain](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)
-   page (confirmed 2026-12-30). Check them there before reusing them.
-
-   The `pages` key of <https://api.github.com/meta> is a machine-readable
-   cross-check. It also lists two legacy addresses, `192.30.252.153` and
-   `192.30.252.154`, which the docs no longer recommend; don't use them.
-
-   GitHub's docs also offer an ALIAS/ANAME record as an *alternative* to
-   the A/AAAA records. Cloudflare has no ALIAS type; its equivalent is a
-   `CNAME @` → `jgoldfar.github.io`, which Cloudflare flattens into
-   addresses automatically. We use explicit A/AAAA records because GitHub
-   documents them first and its DNS check accepts them cleanly. A flattened
-   CNAME would follow GitHub address changes on its own. Use one approach,
-   never both: a CNAME can't share a name with other records.
-
-   Never add a wildcard record (`*.jonathangoldfarb.com`). GitHub warns it
-   allows domain takeovers even on a verified domain. Add each subdomain
-   explicitly instead.
+4. **Add the Pages records** by copying the `jonathangoldfarb.com` block in
+   `deps/dnsconfig.js`. Its comments cover where the addresses come from,
+   why the proxy stays off, why A/AAAA records are used rather than a
+   flattened CNAME, and why there is no wildcard. Add the new domain to
+   `DNS_ZONES` in the Makefile and to `deps/probe-dns.sh`, then run
+   `make dns-preview` and `make dns-push`.
 5. **Set the custom domain** in Repo Settings → Pages → Custom domain. Wait
    for the DNS check and the certificate (usually minutes, up to a day), then
    tick **Enforce HTTPS**.
@@ -133,16 +117,13 @@ custom domain is set in the repo's Pages settings.
 #### Setting up a redirect-only domain
 
 1. Register it and move its DNS to Cloudflare, as in steps 1–2 above.
-2. Add placeholder records with the proxy **on** (orange cloud). Cloudflare
-   answers requests itself, so the addresses are never contacted:
-   - `A @`: `192.0.2.1`
-   - `AAAA @`: `100::`
-   - `A www`: `192.0.2.1`
-3. In Rules → Redirect Rules → Create rule:
-   - Custom filter expression: `(http.host eq "jgoldfar.com") or (http.host eq "www.jgoldfar.com")`
-   - Then: URL redirect, **Dynamic**, expression
-     `concat("https://jonathangoldfarb.com", http.request.uri.path)`
-   - Status code **301**, with **Preserve query string** ticked
+2. Copy the `jgoldfar.com` block in `deps/dnsconfig.js`. It has the
+   proxied placeholder records, the redirect rule (`CF_SINGLE_REDIRECT`),
+   and the no-mail SPF and DMARC records. Run `make dns-preview` and
+   `make dns-push`.
+3. In Rules → Redirect Rules, open the new rule and tick **Preserve query
+   string**. DNSControl creates the rule but doesn't set this option. Then
+   run `make dns-probe`; it checks that the query string is kept.
 
    Cloudflare's free certificate covers the domain and `www`, so
    `https://jgoldfar.com` redirects without a certificate warning.
@@ -150,9 +131,9 @@ custom domain is set in the repo's Pages settings.
 #### Hardening (both domains)
 
 - **Email spoofing, for a domain with no email:** publish records saying it
-  sends no mail. Add `TXT @` with `v=spf1 -all` and `TXT _dmarc` with
-  `v=DMARC1; p=reject;`. **Don't add these to a domain you use for email**;
-  they cause receiving servers to reject your own messages.
+  sends no mail, as the `jgoldfar.com` block in `deps/dnsconfig.js` does.
+  **Don't add these to a domain you use for email**; they cause receiving
+  servers to reject your own messages.
 - **A domain with email:** remove Namecheap's MX and SPF records (unless
   Namecheap is the email provider), then add the provider's:
   - MX
@@ -180,11 +161,15 @@ Plan: forward mail now, add sending later.
    - Verify the Gmail destination address.
    - Add a rule per address. Don't use a catch-all; it forwards spam sent to
      any made-up address.
-   - Add DMARC `v=DMARC1; p=reject;`. Nothing sends as the domain yet, and
-     forwarded mail keeps the original sender's domain, so this blocks only
-     spoofing.
+   - Declare DMARC `v=DMARC1; p=reject;` in `deps/dnsconfig.js`. Nothing
+     sends as the domain yet, and forwarded mail keeps the original sender's
+     domain, so this blocks only spoofing. Declare Email Routing's SPF
+     record there too. Its MX and DKIM records are locked, so they stay out
+     of `deps/dnsconfig.js`; `make dns-probe` checks them.
 2. **Sending, when it's added:**
-   - **First, relax DMARC to `p=none`.**
+   - **First, relax DMARC to `p=none`** in `deps/dnsconfig.js`.
+   - A sending provider's SPF, DKIM, or MX changes `make dns-probe`'s
+     expected mail records; update them in `deps/probe-dns.sh`.
    - Then either replace routing with a full provider (its MX, SPF, DKIM), or
      keep routing and add a sending-only provider. For the second option,
      merge one SPF record (`include:_spf.mx.cloudflare.net include:<provider>`)
@@ -211,13 +196,11 @@ Live since 2026-12-30: `hello@jonathangoldfarb.com` forwards to Gmail.
 
 #### Verifying
 
-```sh
-curl -sI https://jonathangoldfarb.com/ | head -1                 # HTTP/2 200
-curl -sI https://www.jonathangoldfarb.com/ | grep -i location   # -> https://jonathangoldfarb.com/
-curl -sI https://jgoldfar.github.io/contact/ | grep -i location # -> https://jonathangoldfarb.com/contact/
-curl -sI https://jgoldfar.com/contact/ | grep -i location       # -> https://jonathangoldfarb.com/contact/
-curl -sI http://www.jgoldfar.com/ | grep -i location            # -> https://jonathangoldfarb.com/
-```
+`make dns-probe` checks the site, the redirects, certificates, mail records,
+DNSSEC, and the registry's nameservers and expiry date. The DNS workflow
+also runs it daily. Set `GITHUB_TOKEN` (for example
+`GITHUB_TOKEN=$(gh auth token) make dns-probe`) to include the Pages
+settings.
 
 After a domain change, also update:
 
@@ -232,7 +215,8 @@ After a domain change, also update:
   `jgoldfar` repo is served at `jonathangoldfarb.com/<repo>/` automatically.
   Set that site's base URL to the subpath. It needs no DNS changes.
 - **A subdomain** (for example `logo.jonathangoldfarb.com`): add
-  `CNAME logo` → `jgoldfar.github.io` (DNS only) in Cloudflare, then set the
+  `CNAME("logo", "jgoldfar.github.io.", CF_PROXY_OFF)` to `deps/dnsconfig.js`
+  and run `make dns-push`, then set the
   custom domain in that repo's Settings → Pages. The verification from step 3
   already covers it.
 - **A new domain:** follow *Setting up a primary domain* from step 1.
