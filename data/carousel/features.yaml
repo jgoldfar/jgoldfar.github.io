@@ -1,10 +1,10 @@
 weight: 2
-title: "Communication Partner"
+title: "Hands-On Engineer"
 description: >
   <ul class="list-style-none">
-     <li>Scoping, Design, Testing, Production</li>
-     <li>Third-party Vendor Management</li>
-     <li>Algorithm and Process Optimization</li>
-     <li>Compliance, Reporting, and Automation</li>
+     <li>Python and TypeScript in Production</li>
+     <li>Data Pipelines and Integrations</li>
+     <li>Coding Agents Behind Quality Gates</li>
+     <li>Testing, CI/CD, and Observability</li>
    </ul>
-image: "img/carousel/undraw-collaboration.svg"
+image: "img/carousel/undraw-taking_notes.svg"

@@ -1,13 +1,18 @@
 ---
-title: "Collaborative Discovery"
-description: "How Jonathan Goldfarb approaches collaborative discovery: people-first, results-driven partnerships that turn stakeholder insight into operational improvements."
+title: "Collaboration"
+description: "How Jonathan Goldfarb works with stakeholders, vendors, and engineering teams: agreeing on what done means before the code is written."
 draft: false
 ---
 
-I define collaboration as inclusive, results-driven partnerships built around common goals; in my work, I prioritize connection and communication to unlock the insights necessary to increase efficiency and deliver operational benefits.
-In a rapidly changing environment, the only way to successfully adapt is to accept more opinions, more perspectives, and finally more action - I take a people-first approach to understanding your organization's vision and goals.
+Technology is usually the smaller part of a hard project. The bigger
+part is getting everyone to agree on what done means.
 
-For many projects, technology is actually a small but critical component in the processes producing good outcomes; in my experience, a focus on actively listening to stakeholders and domain experts provides a basis for strategic discussions around adapting to changing conditions and progressing towards long-term goals.
-By engaging with the challenges faced by your people, I develop a detailed understanding of the opportunities for optimization and transformation to create sustainable, impactful growth.
+When we built an LLM analytics feature on a one-year deadline, five
+business stakeholders reviewed the output category by category before
+it reached clients. At Nike, I worked between business owners and
+vendors through 15+ releases of a rollout to 500+ stores. Today I
+review architecture and code for an external engineering team, and
+I've coached QA staff into writing automation.
 
-If you are working through a hard technical problem, or just want to compare notes, I would be glad to [talk]({{< relref "/contact.md" >}}).
+If you're working through a hard technical problem, or just want to
+compare notes, I'd be glad to [talk]({{< relref "/contact.md" >}}).

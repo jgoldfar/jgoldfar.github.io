@@ -10,6 +10,6 @@ draft: false
 
 Alongside my full-time work, I run a small independent practice for
 software architecture, data platforms, and technical due diligence,
-and I take on a limited number of selective engagements.
+and I take on a few engagements a year.
 
 If you have a project in mind, [get in touch]({{< relref "/contact.md" >}}).

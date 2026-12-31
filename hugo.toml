@@ -69,7 +69,7 @@ theme = "vzero"
 [params]
     author = "Jonathan Goldfarb, Ph.D."
     # Fallback for pages without a `description:`; keep in step with content/_index.md.
-    defaultDescription = "Jonathan Goldfarb, Ph.D.: software architect and engineering leader for data and AI systems in regulated industries, from healthcare SaaS to production machine learning."
+    defaultDescription = "Jonathan Goldfarb, Ph.D.: software architect and engineering leader who designs and builds data and AI systems for regulated industries."
     # mainSections = ["blog"]
 
     # Link-preview image for pages without an `images:` front-matter entry;
@@ -81,18 +81,19 @@ theme = "vzero"
     phone = "+1-321-750-5322"
     phone_display = "(321) 750-5322"
 
-    # https://en.wikiquote.org/wiki/Voltaire
-    # Whatever you do, crush the despicable [superstition], and love those who love you.
-    about_us = "<p>Quoi que vous fassiez, écrasez l'infâme, et aimez qui vous aime. - Voltaire</p>"
+    # https://en.wikipedia.org/wiki/Candide
+    # We must cultivate our garden
+    about_us = "<p>“Il faut cultiver notre jardin” - Voltaire</p>"
     copyright = "Copyright © 2018–present, Jonathan Goldfarb; all rights reserved."
 
     # Under static/; its alt text is the site title. Generated from
     # deps/logo-pacifico.svg by `make outline-svgs` (see the Makefile).
     logo = "img/logo.svg"
     # Shown in two places: the contact page's side box (heading overridden to
-    # "Availability" in i18n/en.yaml) and the footer's "Contact" column, which
+    # "Get in touch" in i18n/en.yaml) and the footer's "Contact" column, which
     # also holds the "Go to contact page" button. Removing this hides both.
-    address = """<p><strong>Always open to challenging new problems.</strong></p>
+    # The first line states motivation, not availability (the search is quiet).
+    address = """<p><strong>Glad to talk through a hard problem.</strong></p>
         <p><a href='mailto:jgoldfar@gmail.com'>jgoldfar@gmail.com</a>
         <br /><a href='tel:+1-321-750-5322'>(321) 750-5322</a>
         <br /><a href='https://www.linkedin.com/in/jonathan-goldfarb/'>LinkedIn</a></p>"""
@@ -107,11 +108,11 @@ theme = "vzero"
 [permalinks]
     blog = "/blog/:year/:month/:day/:contentbasename/"
 
-# Bar above the navigation: `text` (short, Markdown), then params.email and
-# params.phone as links, then the [[menu.topbar]] icons.
+# Bar above the navigation: an optional `text` (short, Markdown; none set, so
+# it reads as contact links, not an availability signal), then params.email
+# and params.phone as links, then the [[menu.topbar]] icons.
 [params.topbar]
     enable = true
-    text = "Always Open."
 
 # schema.org Person data on the home page (search engines). Profile links
 # come from [[menu.topbar]], the description from content/_index.md.
@@ -143,7 +144,7 @@ theme = "vzero"
 
 [params.clients]
     enable = true
-    title = "Clients"
+    title = "Where I've worked"
     # subtitle = "I am client focused "
 
 # Top bar icon links. `name` is the link's accessible label (read by screen

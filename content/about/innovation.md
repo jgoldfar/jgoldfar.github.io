@@ -1,13 +1,22 @@
 ---
-title: "Innovative Design and Implementation"
-description: "How Jonathan Goldfarb approaches design and implementation: focused execution, open information sharing, and robust solutions built with today's technology."
+title: "Focus"
+description: "How Jonathan Goldfarb decides what to build: saying no to shortcuts, quality gates on every change, and specs reviewed with the people who will live with them."
 draft: false
 ---
 
-> “People think focus means saying yes to the thing you've got to focus on. But that's not what it means at all. It means saying no to the hundred other good ideas that there are. You have to pick carefully. I'm actually as proud of the things we haven't done as the things I have done. Innovation is saying no to 1,000 things.”  -- Steve Jobs
+Most of what keeps a production system healthy is what you decide not
+to build. In my current role I cut third-party integrations that lacked
+contractual protections, replaced a debugging datastore nobody could
+audit, and kept every change behind lint, type, and security gates,
+including the changes coding agents write. Each of those was a no to
+something faster.
 
-As Jobs observes, there is more to innovation than just [collaboration]({{<relref "collaboration.md" >}}): as much as inclusion of diverse ideas and the facilitation of a vibrant discussion creates a strong starting point for growth, innovation also requires a deliberate focus on executing a positive vision, and evolving in response to changing conditions. In my role, I provide organization, ownership, and dedicated effort towards our defined goals and objectives.
+Each yes gets the same scrutiny. Before a major change, we write the
+spec and review it with the business stakeholders who'll live with it.
+Product and design leadership later adopted that review.
 
-I engage with organizations and teams to coordinate open sharing of relevant information, advocate for critical needs, risks, \& opportunities, and build out capabilities with today's technologies to create robust solutions. I believe that the proper application of technology can provide strategic business advantages, improve the bottom line, and help you stay ahead of the competition.
+None of this is specific to one industry. It applies anywhere a wrong
+answer costs more than a late one.
 
-I am always looking for challenging problems and people to discuss them with; [let's connect]({{< relref "/contact.md" >}}).
+If you're weighing what to build and what to skip, I'm glad to
+[compare notes]({{< relref "/contact.md" >}}).
